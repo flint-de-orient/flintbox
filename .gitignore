@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Secrets — never commit
+.env
+.env.local
+.env.*.local
+backend/.env
+message-unity/.env
+message-unity/.env.local
+
+# Build output
+dist/
+build/
+.next/
+out/
+message-unity/dist/
+message-unity/build/
+
+# Logs
+*.log
+backend/server.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Misc
+.cache/
+coverage/
+*.tsbuildinfo
+
+# Backed-up nested git repo (preserved locally, never push)
+**/.git.bak/
