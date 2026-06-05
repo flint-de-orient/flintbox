@@ -23,7 +23,7 @@ export default function ProductPage() {
             The workspace your customer-facing team has been waiting for.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
-            Unibox replaces a stack of tabs with one calm interface — designed for speed, accuracy and human-quality replies.
+            FlintBox replaces a stack of tabs with one calm interface — designed for speed, accuracy and human-quality replies.
           </p>
         </div>
         <div className="container-page pb-20">

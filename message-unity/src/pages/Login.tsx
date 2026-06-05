@@ -55,7 +55,7 @@ export default function Login() {
         </a>
 
         <div className="rounded-xl border border-border bg-card p-8 shadow-elevated animate-fade-in">
-          <h1 className="text-2xl font-bold tracking-tight">Sign in to Unibox</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Sign in to FlintBox</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Manage every lead from one beautiful inbox.
           </p>
@@ -100,7 +100,7 @@ export default function Login() {
           </form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            New to Unibox?{" "}
+            New to FlintBox?{" "}
             <a href="/register" className="font-semibold text-primary hover:underline">
               Create an account
             </a>

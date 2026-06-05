@@ -187,7 +187,7 @@ export default function Contacts() {
     const blob = new Blob([csv], { type: "text/csv" });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement("a");
-    a.href = url; a.download = `unibox-contacts-${Date.now()}.csv`; a.click();
+    a.href = url; a.download = `flintbox-contacts-${Date.now()}.csv`; a.click();
     URL.revokeObjectURL(url);
     toast.success("Contacts exported");
   };

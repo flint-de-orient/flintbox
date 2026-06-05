@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { MeshGradient } from "@paper-design/shaders-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { ProductMock } from "@/components/site/ProductMock";
 import {
@@ -22,21 +24,65 @@ export default function HomePage() {
 }
 
 function Hero() {
+  const [size, setSize] = useState({ width: 1920, height: 1080 });
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const update = () =>
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
   return (
-    <section className="relative overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-aurora opacity-90" aria-hidden />
-      <div className="absolute inset-0 -z-10 grid-pattern opacity-[0.35]" aria-hidden />
-      <div className="container-page pt-20 pb-24 lg:pt-28 lg:pb-32">
+    <section className="relative isolate overflow-hidden">
+      <div
+        className="absolute inset-0 z-0"
+        aria-hidden
+        style={{
+          WebkitMaskImage:
+            "linear-gradient(to bottom, black 0%, black 55%, rgba(0,0,0,0.6) 80%, transparent 100%)",
+          maskImage:
+            "linear-gradient(to bottom, black 0%, black 55%, rgba(0,0,0,0.6) 80%, transparent 100%)",
+        }}
+      >
+        {mounted && (
+          <MeshGradient
+            width={size.width}
+            height={size.height}
+            colors={["#062127", "#0d6270", "#10B981", "#6ee7b7", "#a7f3d0", "#F8FAFC"]}
+            distortion={0.8}
+            swirl={0.55}
+            grainMixer={0}
+            grainOverlay={0}
+            speed={0.38}
+            offsetX={0.08}
+          />
+        )}
+        <div className="absolute inset-0 bg-background/55 dark:bg-background/65" />
+        <div className="absolute inset-0 grid-pattern opacity-20" />
+      </div>
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-40"
+        aria-hidden
+        style={{
+          background:
+            "linear-gradient(to bottom, transparent 0%, hsl(var(--muted) / 0.6) 70%, hsl(var(--muted)) 100%)",
+        }}
+      />
+      <div className="container-page relative z-10 pt-20 pb-24 lg:pt-28 lg:pb-32">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
+          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/85 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
             <Sparkles className="h-3.5 w-3.5 text-green-500" />
             New · AI replies trained on your past conversations
           </span>
           <h1 className="mt-6 text-balance text-5xl font-bold leading-[1.05] tracking-tight md:text-6xl lg:text-7xl">
             One inbox for <span className="text-gradient">every conversation</span> your team has.
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">
-            Unibox brings WhatsApp, Instagram, Facebook and Email into a single workspace — so every lead gets answered in minutes, not days.
+          <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-foreground/75">
+            FlintBox brings WhatsApp, Instagram, Facebook and Email into a single workspace — so every lead gets answered in minutes, not days.
           </p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
@@ -48,12 +94,12 @@ function Hero() {
             </Link>
             <Link
               to="/product"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-primary bg-transparent px-6 text-sm font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-primary bg-card/70 px-6 text-sm font-medium text-primary backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground"
             >
               See the product
             </Link>
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">14-day free trial · No credit card required · Cancel anytime</p>
+          <p className="mt-4 text-xs text-foreground/65">14-day free trial · No credit card required · Cancel anytime</p>
         </div>
         <div className="mx-auto mt-16 max-w-6xl">
           <ProductMock />
@@ -66,7 +112,7 @@ function Hero() {
 function LogoStrip() {
   const logos = ["NORTHWIND", "ATLAS REALTY", "MERIDIAN", "OAK & PINE", "VANTAGE", "HALCYON"];
   return (
-    <section className="border-y border-border/60 bg-muted/40">
+    <section className="border-b border-border/60 bg-muted/40">
       <div className="container-page py-10">
         <p className="mb-6 text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">
           Trusted by 2,400+ teams worldwide
@@ -100,7 +146,7 @@ function FeatureGrid() {
           Built for the way modern teams sell.
         </h2>
         <p className="mt-4 text-lg text-muted-foreground">
-          Stop copy-pasting between five tabs. Unibox gives every rep a calm, complete view of the customer.
+          Stop copy-pasting between five tabs. FlintBox gives every rep a calm, complete view of the customer.
         </p>
       </div>
       <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-2 lg:grid-cols-3">
@@ -212,7 +258,7 @@ function Testimonial() {
       <div className="mx-auto max-w-3xl text-center">
         <p className="text-sm font-medium uppercase tracking-wider text-green-600">Customer story</p>
         <blockquote className="mt-6 text-3xl font-bold leading-snug tracking-tight md:text-4xl">
-          "We replaced four tools with Unibox. Our team replies in minutes now, and we've doubled the deals our agents close every month."
+          "We replaced four tools with FlintBox. Our team replies in minutes now, and we've doubled the deals our agents close every month."
         </blockquote>
         <div className="mt-8 flex items-center justify-center gap-3">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">PS</span>
@@ -235,7 +281,7 @@ function CTA() {
           Calm your inbox. Close more deals.
         </h2>
         <p className="relative mx-auto mt-4 max-w-xl text-lg text-primary-foreground/85">
-          Set up Unibox in under 10 minutes. Free for 14 days, no credit card required.
+          Set up FlintBox in under 10 minutes. Free for 14 days, no credit card required.
         </p>
         <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link to="/contact" className="inline-flex h-12 items-center justify-center rounded-lg bg-green-500 px-6 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5">

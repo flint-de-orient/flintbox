@@ -9,7 +9,7 @@ export function ProductMock() {
           <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
           <span className="h-2.5 w-2.5 rounded-full bg-yellow-400" />
           <span className="h-2.5 w-2.5 rounded-full bg-green-400" />
-          <span className="ml-3 truncate text-[11px] font-medium text-muted-foreground">app.unibox.io / inbox</span>
+          <span className="ml-3 truncate text-[11px] font-medium text-muted-foreground">app.flintbox.io / inbox</span>
         </div>
         <div className="grid grid-cols-12 min-h-[480px]">
           <aside className="col-span-2 hidden flex-col gap-1 border-r border-border/60 bg-muted/30 p-3 lg:flex">

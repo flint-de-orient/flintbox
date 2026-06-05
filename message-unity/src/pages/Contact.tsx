@@ -25,7 +25,7 @@ export default function ContactPage() {
           <div className="md:col-span-2">
             <div className="space-y-5">
               {[
-                { i: Mail, t: "Email", d: "hello@unibox.io" },
+                { i: Mail, t: "Email", d: "hello@flintbox.io" },
                 { i: MessageCircle, t: "Live chat", d: "Mon–Fri · 9am–6pm CET" },
                 { i: MapPin, t: "Studios", d: "Stockholm · Bengaluru" },
               ].map((c) => (

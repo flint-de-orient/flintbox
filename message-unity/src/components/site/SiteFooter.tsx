@@ -39,7 +39,7 @@ export function SiteFooter() {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: "#10B981" }}>
               <MessageCircle className="h-5 w-5 text-white" strokeWidth={2.5} />
             </div>
-            <span className="text-base font-bold tracking-tight">Unibox</span>
+            <span className="text-base font-bold tracking-tight">FlintBox</span>
           </Link>
           <p className="mt-4 max-w-xs text-sm text-muted-foreground">
             One inbox for every conversation. Built for teams that close deals across WhatsApp, Instagram, Facebook and Email.
@@ -66,7 +66,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-border/60">
         <div className="container-page flex flex-col items-start justify-between gap-3 py-6 text-xs text-muted-foreground md:flex-row md:items-center">
-          <p>© {new Date().getFullYear()} Unibox Labs Inc. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} FlintBox Labs Inc. All rights reserved.</p>
           <p className="flex items-center gap-4">
             <span>Privacy</span><span>Terms</span><span>Security</span>
           </p>

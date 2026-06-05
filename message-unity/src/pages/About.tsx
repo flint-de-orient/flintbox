@@ -26,7 +26,7 @@ export default function AboutPage() {
               We're building the workspace customer-facing teams deserve.
             </h1>
             <p className="mt-5 text-lg text-muted-foreground">
-              Unibox started with a simple frustration — switching between five tools to answer one customer. We're a small team in Stockholm and Bengaluru, building software with the craft of a furniture maker.
+              FlintBox started with a simple frustration — switching between five tools to answer one customer. We're a small team in Stockholm and Bengaluru, building software with the craft of a furniture maker.
             </p>
           </div>
         </div>

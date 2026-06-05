@@ -22,7 +22,7 @@ export function SiteHeader() {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: "#10B981" }}>
               <MessageCircle className="h-5 w-5 text-white" strokeWidth={2.5} />
             </div>
-            <span className="text-base font-bold tracking-tight">Unibox</span>
+            <span className="text-base font-bold tracking-tight">FlintBox</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex">
             {nav.map((n) => (

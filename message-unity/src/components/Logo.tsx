@@ -10,7 +10,7 @@ export function Logo({ className = "" }: { className?: string }) {
         <MessageCircle className="h-5 w-5 text-white" strokeWidth={2.5} />
       </div>
       <div className="flex flex-col leading-none">
-        <span className="text-base font-bold tracking-tight text-sidebar-foreground">Unibox</span>
+        <span className="text-base font-bold tracking-tight text-sidebar-foreground">FlintBox</span>
         <span className="text-[10px] font-medium uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.45)" }}>
           Omnichannel CRM
         </span>

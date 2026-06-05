@@ -3,7 +3,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { Quote } from "lucide-react";
 
 const stories = [
-  { name: "Atlas Realty", quote: "We replaced four tools with Unibox. Deals closed are up 2× in 90 days.", who: "Priya Sharma · Head of Sales", color: "#062127" },
+  { name: "Atlas Realty", quote: "We replaced four tools with FlintBox. Deals closed are up 2× in 90 days.", who: "Priya Sharma · Head of Sales", color: "#062127" },
   { name: "Northwind Auto", quote: "First-response time dropped from 3 hours to 4 minutes. The team finally feels in control.", who: "Marcus Liu · COO", color: "#3B82F6" },
   { name: "Halcyon Wellness", quote: "Booking site visits used to take 14 messages. Now it's one link, one tap.", who: "Sofía Reyes · Founder", color: "#10B981" },
 ];

@@ -133,7 +133,7 @@ export default function Inbox() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `unibox-leads-${Date.now()}.csv`;
+    a.download = `flintbox-leads-${Date.now()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success("Leads exported to CSV");

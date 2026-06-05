@@ -1,6 +1,6 @@
-# Unibox — Complete Design Brief for Designer
+# FlintBox — Complete Design Brief for Designer
 
-> **App Name:** Unibox (also referred to as "Message Unity")
+> **App Name:** FlintBox (also referred to as "Message Unity")
 > **Purpose:** A unified lead management & messaging platform for real estate businesses. Aggregates leads from WhatsApp, Facebook, Instagram, and Email into one dashboard.
 > **Tech Stack (for context):** React + TypeScript frontend, Node.js/Express backend, MongoDB, Socket.IO for real-time messaging.
 
@@ -56,12 +56,12 @@
 ### Elements
 1. **Logo** (top-left of card area, links to `/`)
 2. **Card** (rounded, bordered, elevated shadow):
-   - Heading: "Sign in to Unibox"
+   - Heading: "Sign in to FlintBox"
    - Subtext: "Manage every lead from one beautiful inbox."
-   - **Email field** (label + input, pre-filled with `alex@unibox.app`)
+   - **Email field** (label + input, pre-filled with `alex@flintbox.app`)
    - **Password field** (label + input, pre-filled with `demo1234`) + "Forgot?" link (right-aligned)
    - **Sign in button** (full width, gradient primary, loading state shows "Signing in…")
-3. **Footer text:** "New to Unibox? Create an account" (link to `/register`)
+3. **Footer text:** "New to FlintBox? Create an account" (link to `/register`)
 4. **Demo note** below card: "Demo build — any credentials will work."
 
 ### Workflow
