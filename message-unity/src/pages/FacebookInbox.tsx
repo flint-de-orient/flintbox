@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { io } from "socket.io-client";
 
-const API = "http://localhost:5000";
+const API = "/api-backend";
 const API_PROXY = "/api-backend";
 
 interface Conversation {
@@ -107,7 +107,7 @@ export default function FacebookInbox() {
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   useEffect(() => {
-    const socket = io(API);
+    const socket = io();
     socket.on("fb_new_message", (msg: FbMessage & { senderId: string }) => {
       setMessages((prev) => msg.senderId === activeSenderId ? [...prev, msg] : prev);
       setConversations((prev) =>

@@ -9,7 +9,7 @@ import { formatRelative, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const API = "http://localhost:5000";
+const API = "/api-backend";
 const API_PROXY = "/api-backend";
 
 interface Conversation {

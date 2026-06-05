@@ -13,9 +13,14 @@ export default defineConfig(({ mode }) => ({
     },
     proxy: {
       "/api-backend": {
-        target: "http://localhost:5000",
+        target: "http://localhost:5003",
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api-backend/, ""),
+      },
+      "/socket.io": {
+        target: "http://localhost:5003",
+        changeOrigin: true,
+        ws: true,
       },
     },
   },

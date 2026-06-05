@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 
-const API = "http://localhost:5000";
+const API = "/api-backend";
 
 interface ChannelCard {
   label: string;

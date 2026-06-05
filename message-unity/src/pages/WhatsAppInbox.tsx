@@ -7,7 +7,7 @@ import { formatRelative, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const API = "http://localhost:5000";
+const API = "/api-backend";
 const API_PROXY = "/api-backend";
 const N8N_WP_WEBHOOK = "https://n8n.flintdeorient.in/webhook-test/whatsapp";
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -283,7 +283,7 @@ export default function WhatsAppInbox() {
   const isAdmin  = userRole === "Admin";
 
   useEffect(() => {
-    const socket = io(API);
+    const socket = io();
     socketRef.current = socket;
     socket.on("new_message", (msg: WpMessage) => setMessages((p) => [...p, msg]));
     socket.on("conversation_updated", (updated: Conversation) => {

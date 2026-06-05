@@ -3,7 +3,7 @@ import { Search, Phone, ArrowLeft } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useNavigate } from "react-router-dom";
 
-const API = "http://localhost:5000";
+const API = "/api-backend";
 
 interface Lead {
   name: string;
