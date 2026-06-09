@@ -60,13 +60,16 @@ const saveWpMessage = async (req, res) => {
       return res.status(400).json({ error: "sender must be 'user' or 'ai'" });
     }
 
+    // tenant_id is stamped automatically by tenantPlugin from the request context
+    // (set by resolveInboundTenant before this handler runs).
     const saved = await WpMessage.create({ number, name, message, image, sender, timestamp: new Date() });
 
-    // Emit real-time event
-    const io = req.app.get("io");
+    // Emit real-time events, namespaced by tenant so they never leak across tenants.
+    const io  = req.app.get("io");
+    const tid = String(req.tenant._id);
     if (io) {
-      io.to(number).emit("new_message", saved);
-      io.emit("conversation_updated", { number, name, lastMessage: message, lastTimestamp: saved.timestamp });
+      io.to(`${tid}:${number}`).emit("new_message", saved);
+      io.to(`tenant:${tid}`).emit("conversation_updated", { number, name, lastMessage: message, lastTimestamp: saved.timestamp });
     }
 
     console.log("SAVED:", saved);

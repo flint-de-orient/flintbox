@@ -1,7 +1,7 @@
 const FbMessage = require("../models/FbMessage");
 const axios = require("axios");
 
-const N8N_FB_WEBHOOK = "https://n8n.flintdeorient.in/webhook/facebooksender";
+const N8N_FB_WEBHOOK = process.env.N8N_FB_WEBHOOK_URL || "";
 
 const getFbConversations = async (req, res) => {
   try {
@@ -70,12 +70,14 @@ const saveFbMessage = async (req, res) => {
       return res.status(400).json({ error: "sender must be 'user' or 'ai'" });
     }
 
+    // tenant_id is stamped automatically by tenantPlugin from the request context.
     const saved = await FbMessage.create({ sender_id, name, message, image, sender, timestamp: new Date() });
 
-    const io = req.app.get("io");
+    const io  = req.app.get("io");
+    const tid = String(req.tenant._id);
     if (io) {
-      io.to(`fb_${sender_id}`).emit("fb_new_message", { ...saved.toObject(), senderId: sender_id });
-      io.emit("fb_conversation_updated", { senderId: sender_id, name, lastMessage: message, lastTimestamp: saved.timestamp });
+      io.to(`${tid}:${sender_id}`).emit("fb_new_message", { ...saved.toObject(), senderId: sender_id });
+      io.to(`tenant:${tid}`).emit("fb_conversation_updated", { senderId: sender_id, name, lastMessage: message, lastTimestamp: saved.timestamp });
     }
 
     return res.status(201).json({ success: true, data: { ...saved.toObject(), senderId: sender_id } });
@@ -86,6 +88,9 @@ const saveFbMessage = async (req, res) => {
 
 const sendToWebhook = async (req, res) => {
   try {
+    if (!N8N_FB_WEBHOOK) {
+      return res.status(503).json({ error: "N8N_FB_WEBHOOK_URL is not configured" });
+    }
     const { sender_id, first_name, last_name, message } = req.body;
     if (!sender_id || !message) return res.status(400).json({ error: "sender_id and message are required" });
 

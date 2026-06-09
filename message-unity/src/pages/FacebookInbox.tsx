@@ -106,8 +106,12 @@ export default function FacebookInbox() {
   useEffect(() => { if (activeSenderId) fetchMessages(activeSenderId); }, [activeSenderId]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
+  const tenantId = localStorage.getItem("tenantId") ?? "";
+
   useEffect(() => {
     const socket = io();
+    // Join the tenant-wide room for conversation-list updates for THIS tenant.
+    if (tenantId) socket.emit("join", `tenant:${tenantId}`);
     socket.on("fb_new_message", (msg: FbMessage & { senderId: string }) => {
       setMessages((prev) => msg.senderId === activeSenderId ? [...prev, msg] : prev);
       setConversations((prev) =>
@@ -124,9 +128,9 @@ export default function FacebookInbox() {
         return [u, ...prev];
       });
     });
-    if (activeSenderId) socket.emit("join", `fb_${activeSenderId}`);
+    if (activeSenderId && tenantId) socket.emit("join", `${tenantId}:${activeSenderId}`);
     return () => { socket.disconnect(); };
-  }, [activeSenderId]);
+  }, [activeSenderId, tenantId]);
 
   const fetchConversations = async () => {
     try {

@@ -1,0 +1,26 @@
+const mongoose = require("mongoose");
+
+const tenantSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, trim: true, lowercase: true, unique: true },
+
+    // ── Channel identity → tenant mapping (used by inbound n8n webhooks) ──
+    // These are the REAL Meta business identifiers for each tenant. They are how
+    // an inbound message is mapped to a tenant WITHOUT trusting any client field.
+    // All optional so a tenant can onboard channels incrementally; each is
+    // sparse-indexed for fast reverse lookup (empty/unset values are NOT indexed).
+    wa_phone_number_id: { type: String, trim: true }, // WhatsApp Cloud API phone_number_id
+    fb_page_id:         { type: String, trim: true }, // Facebook Page id
+    ig_id:              { type: String, trim: true }, // Instagram account id
+  },
+  { timestamps: true, collection: "tenants" }
+);
+
+// Sparse so tenants without a given channel configured aren't all indexed under "".
+tenantSchema.index({ wa_phone_number_id: 1 }, { sparse: true });
+tenantSchema.index({ fb_page_id: 1 },         { sparse: true });
+tenantSchema.index({ ig_id: 1 },              { sparse: true });
+
+// NOTE: Tenant is the ONE model that is NOT tenant-scoped — no tenantPlugin here.
+module.exports = mongoose.model("Tenant", tenantSchema);

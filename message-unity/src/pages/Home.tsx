@@ -5,7 +5,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { ProductMock } from "@/components/site/ProductMock";
 import {
   ArrowRight, MessageSquare, Mail, Instagram, Facebook, Sparkles, Workflow,
-  ShieldCheck, Zap, Users, BarChart3, Check,
+  ShieldCheck, Zap, Users, BarChart3, Check, Star,
 } from "lucide-react";
 
 export default function HomePage() {
@@ -61,9 +61,14 @@ function Hero() {
             offsetX={0.08}
           />
         )}
-        <div className="absolute inset-0 bg-background/55 dark:bg-background/65" />
-        <div className="absolute inset-0 grid-pattern opacity-20" />
+        <div className="absolute inset-0 bg-background/60 dark:bg-background/70" />
+        <div className="absolute inset-0 grid-pattern opacity-[0.15]" />
       </div>
+      {/* Soft emerald glow behind the headline */}
+      <div
+        className="pointer-events-none absolute left-1/2 top-24 z-0 h-72 w-[36rem] max-w-[90vw] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"
+        aria-hidden
+      />
       <div
         className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-40"
         aria-hidden
@@ -72,37 +77,82 @@ function Hero() {
             "linear-gradient(to bottom, transparent 0%, hsl(var(--muted) / 0.6) 70%, hsl(var(--muted)) 100%)",
         }}
       />
-      <div className="container-page relative z-10 pt-20 pb-24 lg:pt-28 lg:pb-32">
-        <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/85 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5 text-green-500" />
+      <div className="container-page relative z-10 pt-24 pb-24 lg:pt-32 lg:pb-32">
+        <div className="mx-auto max-w-3xl text-center animate-fade-in">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card/80 px-3.5 py-1.5 text-xs font-medium text-foreground/80 shadow-sm backdrop-blur">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+            </span>
             New · AI replies trained on your past conversations
           </span>
-          <h1 className="mt-6 text-balance text-5xl font-bold leading-[1.05] tracking-tight md:text-6xl lg:text-7xl">
+          <h1 className="mt-7 text-balance text-5xl font-bold leading-[1.04] tracking-tight md:text-6xl lg:text-[4.5rem]">
             One inbox for <span className="text-gradient">every conversation</span> your team has.
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-foreground/75">
+          <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-foreground/70 md:text-xl">
             FlintBox brings WhatsApp, Instagram, Facebook and Email into a single workspace — so every lead gets answered in minutes, not days.
           </p>
+
+          {/* Channel chips */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
+            {[
+              { Icon: MessageSquare, label: "WhatsApp" },
+              { Icon: Instagram, label: "Instagram" },
+              { Icon: Facebook, label: "Facebook" },
+              { Icon: Mail, label: "Email" },
+            ].map(({ Icon, label }) => (
+              <span
+                key={label}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-3 py-1 text-xs font-medium text-foreground/70 backdrop-blur"
+              >
+                <Icon className="h-3.5 w-3.5 text-primary" />
+                {label}
+              </span>
+            ))}
+          </div>
+
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               to="/contact"
-              className="group inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5"
+              className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
             >
               Start free trial
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
             <Link
               to="/product"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-primary bg-card/70 px-6 text-sm font-medium text-primary backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card/70 px-7 text-sm font-semibold text-foreground backdrop-blur transition-colors hover:border-primary hover:text-primary"
             >
               See the product
             </Link>
           </div>
-          <p className="mt-4 text-xs text-foreground/65">14-day free trial · No credit card required · Cancel anytime</p>
+
+          {/* Social proof */}
+          <div className="mt-7 flex flex-col items-center justify-center gap-2.5 sm:flex-row sm:gap-4">
+            <div className="flex -space-x-2">
+              {["#10B981", "#3B82F6", "#f59e0b", "#ec4899", "#8b5cf6"].map((c, i) => (
+                <span
+                  key={i}
+                  className="inline-block h-7 w-7 rounded-full border-2 border-background shadow-sm"
+                  style={{ background: c }}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5 text-sm text-foreground/70">
+              <span className="flex">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />
+                ))}
+              </span>
+              <span>Loved by <strong className="font-semibold text-foreground">2,400+</strong> teams</span>
+            </div>
+          </div>
         </div>
+
         <div className="mx-auto mt-16 max-w-6xl">
-          <ProductMock />
+          <div className="rounded-2xl border border-border/60 bg-card/40 p-1.5 shadow-2xl backdrop-blur-sm">
+            <ProductMock />
+          </div>
         </div>
       </div>
     </section>

@@ -3,43 +3,68 @@ import { Link } from "react-router-dom";
 import { ArrowRight, TrendingUp, Users, MessageSquare, CheckCircle2 } from "lucide-react";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Avatar } from "@/components/Avatar";
-import { Channel, channelMeta, leads } from "@/data/mockLeads";
+import { Channel, channelMeta } from "@/data/mockLeads";
 import { formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const API = "/api-backend";
 const channels: Channel[] = ["whatsapp", "facebook", "instagram", "email"];
 
-const stats = [
-  { label: "Total Leads",          value: leads.length.toString(), delta: "+12%", icon: Users },
-  { label: "Open Conversations",   value: "24",                    delta: "+8%",  icon: MessageSquare },
-  { label: "Qualified This Week",  value: "9",                     delta: "+3",   icon: CheckCircle2 },
-  { label: "Response Rate",        value: "94%",                   delta: "+2.1%",icon: TrendingUp },
+interface RecentLead {
+  contact: string;
+  name: string;
+  channel: Channel;
+  lastMessage: string;
+  lastTimestamp: string;
+}
+
+interface Overview {
+  totalLeads: number;
+  totalMessages: number;
+  activeThisWeek: number;
+  newThisWeek: number;
+  perChannel: Record<Channel, number>;
+  recent: RecentLead[];
+}
+
+const EMPTY: Overview = {
+  totalLeads: 0,
+  totalMessages: 0,
+  activeThisWeek: 0,
+  newThisWeek: 0,
+  perChannel: { whatsapp: 0, facebook: 0, instagram: 0, email: 0 },
+  recent: [],
+};
+
+const avatarColors = [
+  "from-rose-400 to-pink-500",
+  "from-amber-400 to-orange-500",
+  "from-emerald-400 to-teal-500",
+  "from-sky-400 to-indigo-500",
+  "from-violet-400 to-fuchsia-500",
+  "from-cyan-400 to-blue-500",
 ];
 
 export default function Dashboard() {
-  const [counts, setCounts] = useState<Record<Channel, number>>({
-    whatsapp: 0, facebook: 0, instagram: 0, email: 0,
-  });
+  const [data, setData] = useState<Overview>(EMPTY);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.allSettled([
-      fetch(`${API}/conversations`).then((r) => r.json()),
-      fetch(`${API}/fb/conversations`).then((r) => r.json()),
-      fetch(`${API}/wp/conversations`).then((r) => r.json()),
-    ]).then(([emailRes, fbRes, wpRes]) => {
-      setCounts({
-        email:     emailRes.status === "fulfilled" && Array.isArray(emailRes.value) ? emailRes.value.length : 0,
-        facebook:  fbRes.status === "fulfilled"    && Array.isArray(fbRes.value)    ? fbRes.value.length    : 0,
-        whatsapp:  wpRes.status === "fulfilled"    && Array.isArray(wpRes.value)    ? wpRes.value.length    : 0,
-        instagram: leads.filter((l) => l.channel === "instagram").length,
-      });
-    }).catch(() => {});
+    fetch(`${API}/stats/overview`)
+      .then((r) => r.json())
+      .then((d: Overview) => {
+        if (d && typeof d.totalLeads === "number") setData(d);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
-  const recentLeads = [...leads]
-    .sort((a, b) => +new Date(b.lastMessageAt) - +new Date(a.lastMessageAt))
-    .slice(0, 6);
+  const stats = [
+    { label: "Total Leads",      value: data.totalLeads,     icon: Users },
+    { label: "Active This Week", value: data.activeThisWeek, icon: MessageSquare },
+    { label: "New This Week",    value: data.newThisWeek,    icon: CheckCircle2 },
+    { label: "Total Messages",   value: data.totalMessages,  icon: TrendingUp },
+  ];
 
   return (
     <div className="h-full overflow-y-auto">
@@ -63,15 +88,9 @@ export default function Dashboard() {
             >
               <div className="flex items-center justify-between">
                 <s.icon className="h-4 w-4 text-muted-foreground" />
-                <span
-                  className="text-xs font-medium"
-                  style={{ color: "#10B981" }}
-                >
-                  {s.delta}
-                </span>
               </div>
-              <p className="mt-4 text-2xl font-semibold tracking-tight text-foreground">
-                {s.value}
+              <p className="mt-4 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                {loading ? "—" : s.value.toLocaleString()}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">{s.label}</p>
             </div>
@@ -96,7 +115,7 @@ export default function Dashboard() {
             </div>
             <ul className="divide-y divide-border">
               {channels.map((ch) => {
-                const count = counts[ch];
+                const count = data.perChannel[ch] ?? 0;
                 const meta  = channelMeta[ch];
                 return (
                   <li key={ch}>
@@ -139,42 +158,50 @@ export default function Dashboard() {
                 Open inbox <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
-            <ul className="divide-y divide-border">
-              {recentLeads.map((lead) => {
-                const meta = channelMeta[lead.channel];
-                return (
-                  <li key={lead.id}>
-                    <Link
-                      to={`/inbox/${lead.channel}`}
-                      className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/40"
-                    >
-                      <Avatar name={lead.name} color={lead.avatarColor} size={34} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-foreground truncate">{lead.name}</p>
-                          <span
-                            className={cn(
-                              "inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium",
-                              meta.bg,
-                              meta.color
-                            )}
-                          >
-                            <ChannelIcon channel={lead.channel} className="h-2.5 w-2.5" />
-                            {meta.label}
-                          </span>
+            {data.recent.length === 0 ? (
+              <div className="px-5 py-10 text-center text-sm text-muted-foreground">
+                {loading ? "Loading…" : "No recent leads yet."}
+              </div>
+            ) : (
+              <ul className="divide-y divide-border">
+                {data.recent.map((lead, i) => {
+                  const meta = channelMeta[lead.channel];
+                  return (
+                    <li key={`${lead.channel}-${lead.contact}`}>
+                      <Link
+                        to={`/inbox/${lead.channel}`}
+                        className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/40"
+                      >
+                        <Avatar name={lead.name} color={avatarColors[i % avatarColors.length]} size={34} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-foreground truncate">{lead.name}</p>
+                            <span
+                              className={cn(
+                                "inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium",
+                                meta.bg,
+                                meta.color
+                              )}
+                            >
+                              <ChannelIcon channel={lead.channel} className="h-2.5 w-2.5" />
+                              {meta.label}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {lead.lastMessage}
+                          </p>
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {lead.lastMessage}
-                        </p>
-                      </div>
-                      <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                        {formatRelative(lead.lastMessageAt)}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                        {lead.lastTimestamp && (
+                          <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                            {formatRelative(lead.lastTimestamp)}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
 
         </div>

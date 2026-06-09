@@ -16,7 +16,9 @@ const instaRouter         = require("./routes/insta");
 const scheduleRouter      = require("./routes/schedule");
 const assignmentsRouter   = require("./routes/assignments");
 const userSessionsRouter  = require("./routes/userSessions");
-const { seedAdmin }       = require("./controllers/profileController");
+const statsRouter         = require("./routes/stats");
+const { seedTenants }     = require("./config/seedTenants");
+const { seedAdmins }      = require("./controllers/profileController");
 
 const app    = express();
 const server = http.createServer(app);
@@ -43,6 +45,7 @@ app.use("/insta",         instaRouter);
 app.use("/api/schedule",  scheduleRouter);
 app.use("/assignments",   assignmentsRouter);
 app.use("/user-sessions", userSessionsRouter);
+app.use("/stats",         statsRouter);
 
 // 404
 app.use((req, res) => res.status(404).json({ error: `Route ${req.method} ${req.url} not found` }));
@@ -56,9 +59,13 @@ app.use((err, req, res, next) => {
 // ── Socket.io ──
 io.on("connection", (socket) => {
   console.log("🔌 Socket connected:", socket.id);
-  socket.on("join", (number) => {
-    socket.join(number);
-    console.log(`Socket ${socket.id} joined room: ${number}`);
+  // Rooms are tenant-namespaced (e.g. "tenant:<tid>" for conversation-list updates,
+  // "<tid>:<number>" / "<tid>:<senderId>" for a single conversation's message stream).
+  // The client composes the room string from its own tenant id.
+  socket.on("join", (room) => {
+    if (!room) return;
+    socket.join(room);
+    console.log(`Socket ${socket.id} joined room: ${room}`);
   });
   socket.on("disconnect", () => {
     console.log("🔌 Socket disconnected:", socket.id);
@@ -68,7 +75,8 @@ io.on("connection", (socket) => {
 // ── Start ──
 const start = async () => {
   await connectDB();
-  await seedAdmin();
+  await seedTenants();   // tenants must exist before admins get a tenant_id
+  await seedAdmins();
   server.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`   Local:        http://localhost:${PORT}`);

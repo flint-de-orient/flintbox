@@ -282,9 +282,13 @@ export default function WhatsAppInbox() {
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
 
+  const tenantId = localStorage.getItem("tenantId") ?? "";
+
   useEffect(() => {
     const socket = io();
     socketRef.current = socket;
+    // Join the tenant-wide room so conversation-list updates for THIS tenant arrive.
+    if (tenantId) socket.emit("join", `tenant:${tenantId}`);
     socket.on("new_message", (msg: WpMessage) => setMessages((p) => [...p, msg]));
     socket.on("conversation_updated", (updated: Conversation) => {
       setConversations((prev) => {
@@ -296,11 +300,13 @@ export default function WhatsAppInbox() {
       });
     });
     return () => { socket.disconnect(); };
-  }, []);
+  }, [tenantId]);
 
   useEffect(() => {
-    if (activeNumber && socketRef.current) socketRef.current.emit("join", activeNumber);
-  }, [activeNumber]);
+    // Join the per-conversation room, namespaced by tenant.
+    if (activeNumber && tenantId && socketRef.current)
+      socketRef.current.emit("join", `${tenantId}:${activeNumber}`);
+  }, [activeNumber, tenantId]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
   useEffect(() => { fetchConversations(); }, []);

@@ -3,7 +3,10 @@ const mongoose = require("mongoose");
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI);
+    // dbName guarantees we land in the `flintbox` database even if the URI omits it.
+    const conn = await mongoose.connect(process.env.MONGO_URI, {
+      dbName: process.env.MONGO_DB || "flintbox",
+    });
     console.log(`✅ MongoDB Connected → ${conn.connection.host} / ${conn.connection.db.databaseName}`);
   } catch (err) {
     console.error("❌ MongoDB Connection Failed:", err.message);

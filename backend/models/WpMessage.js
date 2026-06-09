@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
+const tenantPlugin = require("../config/tenantPlugin");
 
 const wpMessageSchema = new mongoose.Schema({
+  tenant_id: { type: mongoose.Schema.Types.ObjectId, ref: "Tenant", required: true, index: true },
   number:    { type: String, required: true, trim: true },
   name:      { type: String, default: "", trim: true },
   sender:    { type: String, enum: ["user", "ai"], required: true },
@@ -9,6 +11,7 @@ const wpMessageSchema = new mongoose.Schema({
   timestamp: { type: Date, default: Date.now },
 });
 
-wpMessageSchema.index({ number: 1, timestamp: 1 });
+wpMessageSchema.index({ tenant_id: 1, number: 1, timestamp: 1 });
+wpMessageSchema.plugin(tenantPlugin);
 
 module.exports = mongoose.model("WpMessage", wpMessageSchema, "wp_messages");

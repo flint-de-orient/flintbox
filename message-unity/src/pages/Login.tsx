@@ -31,9 +31,12 @@ export default function Login() {
       }
       localStorage.clear();
       localStorage.setItem("auth", "true");
+      localStorage.setItem("token", data.token);
       localStorage.setItem("userId", data.data._id);
       localStorage.setItem("userName", data.data.name);
       localStorage.setItem("userRole", data.data.role);
+      localStorage.setItem("tenantId", data.data.tenant_id);
+      localStorage.setItem("tenantSlug", data.data.tenant_slug);
       toast.success("Welcome back!");
       navigate("/dashboard");
     } catch {

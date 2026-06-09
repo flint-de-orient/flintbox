@@ -1,11 +1,17 @@
 const express     = require("express");
 const UserSession = require("../models/UserSession");
+const resolveInboundTenant = require("../middleware/resolveInboundTenant");
 
 const router = express.Router();
 
+// User-sessions is an n8n-facing store (bot conversational state). It is not part
+// of the frontend, so it resolves tenant the inbound way: n8n must send the tenant
+// via x-tenant-id header or ?tenant_slug= (GET) / tenant_slug in body (POST/PATCH).
+router.use(resolveInboundTenant(null));
+
 const decodeNumber = (raw) => decodeURIComponent(String(raw || "").trim()).trim();
 
-// GET /user-sessions — list all (newest activity first)
+// GET /user-sessions — list all for this tenant (newest activity first)
 router.get("/", async (req, res) => {
   try {
     const sessions = await UserSession.find().sort({ lastActivity: -1 });
@@ -43,6 +49,7 @@ router.post("/", async (req, res) => {
     if (req.body.name !== undefined)        update.name = String(req.body.name).trim();
     if (req.body.sessionData !== undefined) update.sessionData = req.body.sessionData;
 
+    // tenant_id is injected into the filter by the plugin; the upsert inherits it.
     const session = await UserSession.findOneAndUpdate(
       { number },
       { $set: update },

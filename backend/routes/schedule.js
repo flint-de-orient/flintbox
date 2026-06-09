@@ -1,16 +1,21 @@
 const express  = require("express");
 const Schedule = require("../models/Schedule");
+const requireAuthTenant = require("../middleware/tenant");
+const resolveInboundTenant = require("../middleware/resolveInboundTenant");
 const router   = express.Router();
 
-router.post("/", async (req, res) => {
+// Public form. Tenant comes from tenant_slug in the body (the form sends it,
+// derived from the per-tenant link e.g. /schedule?tenant=nawjan). No login.
+router.post("/", resolveInboundTenant(null), async (req, res) => {
   const { name, dob, gender, phone, email, address, pincode, course, qualification } = req.body;
   if (!name || !phone || !email || !course)
     return res.status(400).json({ error: "name, phone, email and course are required" });
   try {
+    // tenant_id stamped by tenantPlugin from the resolved context.
     const entry = await Schedule.create({
       name, dob, gender, phone, email, address, pincode, course, qualification,
     });
-    console.log("[POST /api/schedule] Saved:", entry);
+    console.log("[POST /api/schedule] Saved:", entry._id);
     return res.status(201).json({ message: "Application saved", data: entry });
   } catch (err) {
     console.error("[POST /api/schedule] ERROR:", err.message);
@@ -18,7 +23,8 @@ router.post("/", async (req, res) => {
   }
 });
 
-router.get("/", async (req, res) => {
+// Admin view (Schedule Leads) — authenticated, auto-scoped to the admin's tenant.
+router.get("/", requireAuthTenant, async (req, res) => {
   try {
     const entries = await Schedule.find().sort({ createdAt: -1 });
     return res.json(entries);

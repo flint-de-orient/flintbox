@@ -131,6 +131,11 @@ export default function Schedule() {
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
+  // This is a PUBLIC page (no login), so it tells the backend which tenant the
+  // application belongs to via tenant_slug, taken from the per-tenant link
+  // (e.g. /schedule?tenant=easymakan). Defaults to "nawjan".
+  const tenantSlug = new URLSearchParams(window.location.search).get("tenant") || "nawjan";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -139,7 +144,7 @@ export default function Schedule() {
       const res = await fetch("/api-backend/api/schedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, tenant_slug: tenantSlug }),
       });
       if (!res.ok) throw new Error("Failed to save");
       setSubmitted(true);

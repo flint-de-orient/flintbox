@@ -1,10 +1,14 @@
 const express    = require("express");
 const Assignment = require("../models/Assignment");
 const User       = require("../models/User");
+const requireAuthTenant = require("../middleware/tenant");
 
 const router = express.Router();
 
-// GET /assignments — all assignments with employee info
+// All assignment routes are authenticated and auto-scoped to the caller's tenant.
+router.use(requireAuthTenant);
+
+// GET /assignments — all assignments (this tenant) with employee info
 router.get("/", async (req, res) => {
   try {
     const assignments = await Assignment.find().populate("assignedTo", "name email");
@@ -31,9 +35,11 @@ router.post("/", async (req, res) => {
     if (!contactId || !channel || !assignedTo)
       return res.status(400).json({ error: "contactId, channel and assignedTo are required" });
 
+    // findById is auto-scoped → the employee must belong to this tenant.
     const employee = await User.findById(assignedTo);
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
+    // tenant_id is injected into the filter by the plugin; the upsert inherits it.
     const assignment = await Assignment.findOneAndUpdate(
       { contactId, channel },
       { assignedTo },

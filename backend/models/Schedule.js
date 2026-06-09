@@ -1,7 +1,9 @@
 const mongoose = require("mongoose");
+const tenantPlugin = require("../config/tenantPlugin");
 
 const scheduleSchema = new mongoose.Schema(
   {
+    tenant_id:     { type: mongoose.Schema.Types.ObjectId, ref: "Tenant", required: true, index: true },
     name:          { type: String, required: true },
     dob:           { type: String, default: "" },
     gender:        { type: String, default: "" },
@@ -14,5 +16,7 @@ const scheduleSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+scheduleSchema.plugin(tenantPlugin);
 
 module.exports = mongoose.models.Schedule || mongoose.model("Schedule", scheduleSchema, "shedule");

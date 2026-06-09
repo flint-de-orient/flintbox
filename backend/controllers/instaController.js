@@ -70,12 +70,14 @@ const saveInstaMessage = async (req, res) => {
       return res.status(400).json({ error: "sender must be 'user' or 'ai'" });
     }
 
+    // tenant_id is stamped automatically by tenantPlugin from the request context.
     const saved = await InstaMessage.create({ sender_id, name, message, image, sender, timestamp: new Date() });
 
-    const io = req.app.get("io");
+    const io  = req.app.get("io");
+    const tid = String(req.tenant._id);
     if (io) {
-      io.to(`insta_${sender_id}`).emit("insta_new_message", { ...saved.toObject(), senderId: sender_id });
-      io.emit("insta_conversation_updated", { senderId: sender_id, name, lastMessage: message, lastTimestamp: saved.timestamp });
+      io.to(`${tid}:${sender_id}`).emit("insta_new_message", { ...saved.toObject(), senderId: sender_id });
+      io.to(`tenant:${tid}`).emit("insta_conversation_updated", { senderId: sender_id, name, lastMessage: message, lastTimestamp: saved.timestamp });
     }
 
     return res.status(201).json({ success: true, data: { ...saved.toObject(), senderId: sender_id } });
