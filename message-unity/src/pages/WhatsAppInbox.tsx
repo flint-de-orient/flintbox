@@ -9,7 +9,8 @@ import { toast } from "sonner";
 
 const API = "/api-backend";
 const API_PROXY = "/api-backend";
-const N8N_WP_WEBHOOK = "https://n8n.flintdeorient.in/webhook-test/whatsapp";
+// Nawjan Institute of Nursing — WhatsApp send webhook (clicking Send posts here).
+const N8N_WP_WEBHOOK = "https://nawjan.flintdeorient.in/webhook-test/wp";
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 interface Conversation {

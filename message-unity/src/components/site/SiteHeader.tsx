@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
-import { MessageCircle, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 const nav = [
   { to: "/product", label: "Product" },
@@ -19,10 +19,8 @@ export function SiteHeader() {
       <div className="container-page flex h-16 items-center justify-between">
         <div className="flex items-center gap-10">
           <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: "#10B981" }}>
-              <MessageCircle className="h-5 w-5 text-white" strokeWidth={2.5} />
-            </div>
-            <span className="text-base font-bold tracking-tight">FlintBox</span>
+            <img src="/image.jpg" alt="FlintBox logo" className="h-9 w-9 rounded-lg object-cover" />
+            <span className="text-base font-bold tracking-tight">FlintBox Ai</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex">
             {nav.map((n) => (
