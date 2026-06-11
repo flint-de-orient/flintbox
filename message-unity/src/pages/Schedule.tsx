@@ -304,11 +304,8 @@ export default function Schedule() {
                   value={form.course}
                   onChange={set("course")}
                   options={[
-                    { value: "ANM (Auxiliary Nurse Midwifery)", label: "ANM (Auxiliary Nurse Midwifery)" },
-                    { value: "GNM (General Nursing & Midwifery)", label: "GNM (General Nursing & Midwifery)" },
-                    { value: "B.Sc Nursing", label: "B.Sc Nursing" },
-                    { value: "Post Basic B.Sc Nursing", label: "Post Basic B.Sc Nursing" },
-                    { value: "M.Sc Nursing", label: "M.Sc Nursing" },
+                    { value: "GNM Nursing (3 Years)", label: "GNM Nursing (3 Years)" },
+                    { value: "B.SC Nursing (4 Years)", label: "B.SC Nursing (4 Years)" },
                   ]}
                 />
               </div>
