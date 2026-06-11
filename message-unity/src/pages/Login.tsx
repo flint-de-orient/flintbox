@@ -52,9 +52,9 @@ export default function Login() {
         <ThemeToggle />
       </div>
 
-      <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+      <div className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-12">
         <a href="/" className="mb-10 self-start">
-          <Logo />
+          <Logo variant="page" />
         </a>
 
         <div className="rounded-xl border border-border bg-card p-8 shadow-elevated animate-fade-in">
@@ -76,12 +76,7 @@ export default function Login() {
               />
             </div>
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <a href="#" className="text-xs font-medium text-primary hover:underline">
-                  Forgot?
-                </a>
-              </div>
+              <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
                 type="password"
@@ -101,13 +96,6 @@ export default function Login() {
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            New to FlintBox?{" "}
-            <a href="/register" className="font-semibold text-primary hover:underline">
-              Create an account
-            </a>
-          </p>
         </div>
       </div>
     </div>

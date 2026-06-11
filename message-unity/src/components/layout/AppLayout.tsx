@@ -27,7 +27,7 @@ const adminNav = [
   { to: "/inbox",          label: "Unified Inbox",   icon: InboxIcon },
   { to: "/contacts",       label: "Contacts",        icon: Users },
   { to: "/settings",       label: "Settings",        icon: SettingsIcon },
-  { to: "/schedule-leads", label: "Schedule Leads",  icon: CalendarDays },
+  { to: "/schedule-leads", label: "Register Leads",  icon: CalendarDays },
 ];
 
 const employeeNav = [

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, Fragment } from "react";
 import {
-  GraduationCap, Phone, Mail, User, MapPin, RefreshCw, Inbox, ArrowLeft, Award,
+  GraduationCap, Phone, Mail, User, MapPin, RefreshCw, Inbox, ArrowLeft, Award, ChevronDown,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -27,11 +27,22 @@ function formatDate(dateStr?: string) {
 
 const pill = "inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium";
 
+// One field in the expanded "full details" panel — shows the complete value, wrapping.
+function Field({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-0.5 break-words text-sm text-foreground">{value && value.trim() ? value : "—"}</p>
+    </div>
+  );
+}
+
 export default function ScheduleLeads() {
   const navigate = useNavigate();
   const [leads, setLeads] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   const fetchLeads = async () => {
     setLoading(true);
@@ -51,7 +62,8 @@ export default function ScheduleLeads() {
   useEffect(() => { fetchLeads(); }, []);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -69,6 +81,7 @@ export default function ScheduleLeads() {
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Admission Applications</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {leads.length} application{leads.length !== 1 ? "s" : ""} received
+              {leads.length > 0 && " · click a row for full details"}
             </p>
           </div>
         </div>
@@ -109,45 +122,76 @@ export default function ScheduleLeads() {
       {/* Table — desktop (horizontal scroll if needed) */}
       {!loading && leads.length > 0 && (
         <>
-          <div className="hidden md:block overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
-            <table className="w-full min-w-[920px] text-sm">
+          <div className="hidden md:block rounded-2xl border border-border bg-card shadow-sm">
+            <table className="w-full table-fixed text-xs">
+              <colgroup>
+                <col className="w-[4%]" />
+                <col className="w-[13%]" />
+                <col className="w-[8%]" />
+                <col className="w-[10%]" />
+                <col className="w-[11%]" />
+                <col className="w-[18%]" />
+                <col className="w-[16%]" />
+                <col className="w-[8%]" />
+                <col className="w-[7%]" />
+                <col className="w-[10%]" />
+              </colgroup>
               <thead>
-                <tr className="border-b border-border bg-muted/40">
-                  {["#", "Name", "Gender", "DOB", "Mobile", "Email", "Course", "Qualification", "Pincode", "Applied On"].map((h) => (
-                    <th key={h} className="px-4 py-3.5 text-left font-semibold text-muted-foreground whitespace-nowrap">{h}</th>
+                <tr className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  {["#", "Name", "Gender", "DOB", "Mobile", "Email", "Course", "Qual.", "Pincode", "Applied"].map((h) => (
+                    <th key={h} className="px-3 py-3 font-semibold">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {leads.map((lead, i) => (
-                  <tr
-                    key={lead._id}
-                    className="border-b border-border/50 transition-colors last:border-0 hover:bg-muted/30 align-top"
-                  >
-                    <td className="px-4 py-4 text-muted-foreground">{i + 1}</td>
-                    <td className="px-4 py-4 font-medium whitespace-nowrap">{lead.name}</td>
-                    <td className="px-4 py-4 text-muted-foreground">{lead.gender || "—"}</td>
-                    <td className="px-4 py-4 text-muted-foreground whitespace-nowrap">{formatDate(lead.dob)}</td>
-                    <td className="px-4 py-4 text-muted-foreground whitespace-nowrap">{lead.phone}</td>
-                    <td className="px-4 py-4 text-muted-foreground">{lead.email || "—"}</td>
-                    <td className="px-4 py-4">
-                      <span className={pill} style={{ backgroundColor: "rgba(16,185,129,0.10)", color: "#059669" }}>
-                        <GraduationCap className="h-3 w-3" />
-                        {lead.course || "—"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className={`${pill} bg-emerald-500/10 text-emerald-600 dark:text-emerald-400`}>
-                        <Award className="h-3 w-3" />
-                        {lead.qualification || "—"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-muted-foreground">{lead.pincode || "—"}</td>
-                    <td className="px-4 py-4 text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(lead.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                    </td>
-                  </tr>
-                ))}
+                {leads.map((lead, i) => {
+                  const isOpen = expanded === lead._id;
+                  return (
+                    <Fragment key={lead._id}>
+                      <tr
+                        onClick={() => setExpanded(isOpen ? null : lead._id)}
+                        className="cursor-pointer border-b border-border/50 align-middle transition-colors last:border-0 hover:bg-muted/30"
+                      >
+                        <td className="px-3 py-3 text-muted-foreground">
+                          <span className="flex items-center gap-1.5">
+                            <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                            {i + 1}
+                          </span>
+                        </td>
+                        <td className="truncate px-3 py-3 font-medium" title={lead.name}>{lead.name}</td>
+                        <td className="truncate px-3 py-3 text-muted-foreground">{lead.gender || "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{formatDate(lead.dob)}</td>
+                        <td className="truncate px-3 py-3 text-muted-foreground" title={lead.phone}>{lead.phone}</td>
+                        <td className="truncate px-3 py-3 text-muted-foreground" title={lead.email || ""}>{lead.email || "—"}</td>
+                        <td className="truncate px-3 py-3 font-medium text-emerald-600 dark:text-emerald-400" title={lead.course || ""}>{lead.course || "—"}</td>
+                        <td className="truncate px-3 py-3 text-muted-foreground" title={lead.qualification || ""}>{lead.qualification || "—"}</td>
+                        <td className="truncate px-3 py-3 text-muted-foreground">{lead.pincode || "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-[11px] text-muted-foreground">{formatDate(lead.createdAt)}</td>
+                      </tr>
+                      {isOpen && (
+                        <tr className="border-b border-border/50 bg-muted/20">
+                          <td colSpan={10} className="px-4 py-4">
+                            <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+                              <Field label="Name" value={lead.name} />
+                              <Field label="Gender" value={lead.gender} />
+                              <Field label="DOB" value={formatDate(lead.dob)} />
+                              <Field label="Mobile" value={lead.phone} />
+                              <Field label="Email" value={lead.email} />
+                              <Field label="Course" value={lead.course} />
+                              <Field label="Qualification" value={lead.qualification} />
+                              <Field label="Pincode" value={lead.pincode} />
+                              <Field label="Address" value={lead.address} />
+                              <Field
+                                label="Applied On"
+                                value={new Date(lead.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -208,6 +252,7 @@ export default function ScheduleLeads() {
           </div>
         </>
       )}
+      </div>
     </div>
   );
 }

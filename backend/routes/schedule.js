@@ -11,9 +11,11 @@ router.post("/", resolveInboundTenant(null), async (req, res) => {
   if (!name || !phone || !email || !course)
     return res.status(400).json({ error: "name, phone, email and course are required" });
   try {
-    // tenant_id stamped by tenantPlugin from the resolved context.
+    // tenant_id stamped by tenantPlugin from the resolved context;
+    // tenant_slug stored too (resolved tenant on req.tenant, e.g. "nawjan").
     const entry = await Schedule.create({
       name, dob, gender, phone, email, address, pincode, course, qualification,
+      tenant_slug: req.tenant?.slug || req.body.tenant_slug || "",
     });
     console.log("[POST /api/schedule] Saved:", entry._id);
     return res.status(201).json({ message: "Application saved", data: entry });

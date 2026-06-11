@@ -77,19 +77,19 @@ function Hero() {
             "linear-gradient(to bottom, transparent 0%, hsl(var(--muted) / 0.6) 70%, hsl(var(--muted)) 100%)",
         }}
       />
-      <div className="container-page relative z-10 pt-24 pb-24 lg:pt-32 lg:pb-32">
+      <div className="container-page relative z-10 pt-16 pb-20 sm:pt-24 sm:pb-24 lg:pt-32 lg:pb-32">
         <div className="mx-auto max-w-3xl text-center animate-fade-in">
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card/80 px-3.5 py-1.5 text-xs font-medium text-foreground/80 shadow-sm backdrop-blur">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card/80 px-3 py-1.5 text-[11px] font-medium text-foreground/80 shadow-sm backdrop-blur sm:px-3.5 sm:text-xs">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
             </span>
             New · AI replies trained on your past conversations
           </span>
-          <h1 className="mt-7 text-balance text-5xl font-bold leading-[1.04] tracking-tight md:text-6xl lg:text-[4.5rem]">
+          <h1 className="mt-6 text-balance text-4xl font-bold leading-[1.07] tracking-tight sm:mt-7 sm:text-5xl sm:leading-[1.04] md:text-6xl lg:text-[4.5rem]">
             One inbox for <span className="text-gradient">every conversation</span> your team has.
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-foreground/70 md:text-xl">
+          <p className="mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-foreground/70 sm:mt-6 sm:text-lg md:text-xl">
             FlintBox brings WhatsApp, Instagram, Facebook and Email into a single workspace — so every lead gets answered in minutes, not days.
           </p>
 

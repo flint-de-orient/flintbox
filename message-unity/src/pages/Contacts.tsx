@@ -193,7 +193,8 @@ export default function Contacts() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Contacts</h1>
@@ -326,6 +327,7 @@ export default function Contacts() {
             )}
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   );

@@ -45,13 +45,22 @@ export function SiteHeader() {
             Get a demo
           </Link>
         </div>
-        <button
-          aria-label="Toggle menu"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg md:hidden"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        {/* Mobile: Sign in (before the hamburger) + menu toggle */}
+        <div className="flex items-center gap-1.5 md:hidden">
+          <Link
+            to="/signin"
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            Sign in
+          </Link>
+          <button
+            aria-label="Toggle menu"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg"
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
       {open && (
         <div className="border-t border-border/60 bg-background md:hidden">
@@ -63,6 +72,11 @@ export function SiteHeader() {
                 {n.label}
               </Link>
             ))}
+            <Link to="/signin" onClick={() => setOpen(false)}
+              className="mt-2 inline-flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
+            >
+              Sign in
+            </Link>
             <Link to="/contact" onClick={() => setOpen(false)}
               className="mt-2 inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
             >

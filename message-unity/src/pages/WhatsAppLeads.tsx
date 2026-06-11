@@ -50,7 +50,8 @@ export default function WhatsAppLeads() {
     : leads;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-8">
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-8">
       {/* Header */}
       <header className="flex items-center gap-3">
         <button
@@ -128,6 +129,7 @@ export default function WhatsAppLeads() {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

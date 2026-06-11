@@ -4,6 +4,7 @@ const tenantPlugin = require("../config/tenantPlugin");
 const scheduleSchema = new mongoose.Schema(
   {
     tenant_id:     { type: mongoose.Schema.Types.ObjectId, ref: "Tenant", required: true, index: true },
+    tenant_slug:   { type: String, default: "", index: true },
     name:          { type: String, required: true },
     dob:           { type: String, default: "" },
     gender:        { type: String, default: "" },
