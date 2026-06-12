@@ -62,6 +62,7 @@ const login = async (req, res) => {
         name:        user.name,
         email:       user.email,
         role:        user.role,
+        avatarUrl:   user.avatarUrl || "",
         tenant_id:   String(user.tenant_id),
         tenant_slug: tenant ? tenant.slug : "",
       },
@@ -85,7 +86,7 @@ const getProfile = async (req, res) => {
 // PUT /profile — update current tenant's Admin (auto-scoped).
 const updateProfile = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, avatarUrl } = req.body;
     if (!name || !email)
       return res.status(400).json({ error: "name and email are required" });
 
@@ -96,10 +97,11 @@ const updateProfile = async (req, res) => {
     user.email = email.trim();
     if (password && password.trim())
       user.password = await bcrypt.hash(password.trim(), 10);
+    if (avatarUrl !== undefined) user.avatarUrl = avatarUrl; // "" clears the photo
 
     await user.save();
     console.log("[PUT /profile] Updated:", user.name, user.email);
-    return res.json({ success: true, data: { name: user.name, email: user.email, role: user.role } });
+    return res.json({ success: true, data: { name: user.name, email: user.email, role: user.role, avatarUrl: user.avatarUrl } });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

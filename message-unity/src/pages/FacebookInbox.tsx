@@ -5,6 +5,7 @@ import { formatRelative, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { io } from "socket.io-client";
+import { useSearchParams } from "react-router-dom";
 
 const API = "/api-backend";
 const API_PROXY = "/api-backend";
@@ -101,6 +102,8 @@ export default function FacebookInbox() {
   const userRole = localStorage.getItem("userRole") ?? "Admin";
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
+  const [searchParams] = useSearchParams();
+  const wantSenderId = searchParams.get("senderId");
 
   useEffect(() => { fetchConversations(); }, []);
   useEffect(() => { if (activeSenderId) fetchMessages(activeSenderId); }, [activeSenderId]);
@@ -148,7 +151,11 @@ export default function FacebookInbox() {
       }
 
       setConversations(data);
-      if (data.length && !activeSenderId) {
+      const target = wantSenderId ? data.find((c) => c.senderId === wantSenderId) : null;
+      if (target) {
+        setActiveSenderId(target.senderId);
+        setActiveName(target.name);
+      } else if (data.length && !activeSenderId) {
         setActiveSenderId(data[0].senderId);
         setActiveName(data[0].name);
       }

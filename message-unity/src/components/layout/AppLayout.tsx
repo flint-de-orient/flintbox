@@ -45,7 +45,7 @@ const channelNav = [
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const [profile, setProfile] = useState({ name: "", email: "", avatarColor: "from-violet-400 to-fuchsia-500" });
+  const [profile, setProfile] = useState({ name: "", email: "", avatarColor: "from-violet-400 to-fuchsia-500", avatarUrl: "" });
   const [channelCounts, setChannelCounts] = useState<Record<string, number>>({});
 
   const userRole = localStorage.getItem("userRole") ?? "Admin";
@@ -61,6 +61,7 @@ export default function AppLayout() {
         name:        data.name        ?? "",
         email:       data.email       ?? "",
         avatarColor: data.avatarColor ?? "from-violet-400 to-fuchsia-500",
+        avatarUrl:   data.avatarUrl   ?? "",
       }))
       .catch(() => {});
   };
@@ -96,8 +97,16 @@ export default function AppLayout() {
     fetchProfile();
     fetchChannelCounts();
     const onFocus = () => { fetchProfile(); fetchChannelCounts(); };
+    const onProfileUpdated = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d) setProfile((prev) => ({ ...prev, ...d }));
+    };
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener("profile-updated", onProfileUpdated as EventListener);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("profile-updated", onProfileUpdated as EventListener);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -198,7 +207,7 @@ export default function AppLayout() {
           onClick={() => isAdmin && navigate("/settings")}
           className="flex w-full items-center gap-3 rounded-lg p-2 transition-colors hover:bg-sidebar-accent"
         >
-          <Avatar size={36} />
+          <Avatar size={36} src={isAdmin ? (profile.avatarUrl || undefined) : undefined} />
           <div className="min-w-0 flex-1 text-left">
             <p className="truncate text-sm font-semibold text-sidebar-foreground">
               {isAdmin ? profile.name : userName}

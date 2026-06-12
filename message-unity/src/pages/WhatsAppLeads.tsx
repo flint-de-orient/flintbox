@@ -1,18 +1,35 @@
 import { useEffect, useState } from "react";
-import { Search, Phone, ArrowLeft } from "lucide-react";
+import { Search, Phone, ArrowLeft, Check } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const API = "/api-backend";
+
+// Lead temperature from the number of messages the person sent (sender = "user").
+//   >= 5 → Hot · 3–4 → Warm · 1–2 → Cold · 0 → none
+function leadTag(userCount: number): string | null {
+  if (userCount >= 5) return "Hot lead";
+  if (userCount > 2)  return "Warm lead";
+  if (userCount >= 1) return "Cold lead";
+  return null;
+}
+const leadBadgeClass = (t: string) =>
+  t === "Hot lead"   ? "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+  : t === "Warm lead" ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400"
+  : t === "Cold lead" ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-400"
+  : "";
 
 interface Lead {
   name: string;
   number: string;
+  userCount: number;
 }
 
 interface WpConversation {
   number: string;
   name?: string;
+  userCount?: number;
 }
 
 export default function WhatsAppLeads() {
@@ -21,6 +38,7 @@ export default function WhatsAppLeads() {
   const [query, setQuery]     = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
+  const [contacted, setContacted] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     fetch(`${API}/wp/conversations`)
@@ -36,13 +54,44 @@ export default function WhatsAppLeads() {
           const number = String(r.number || "").trim();
           if (!number || seen.has(number)) continue;
           seen.add(number);
-          list.push({ number, name: String(r.name || "").trim() });
+          list.push({ number, name: String(r.name || "").trim(), userCount: Number(r.userCount) || 0 });
         }
         setLeads(list);
       })
       .catch(() => setError("Could not load WhatsApp leads."))
       .finally(() => setLoading(false));
   }, []);
+
+  // Load contacted/not-contacted statuses (shared across the team) for this tenant.
+  useEffect(() => {
+    fetch(`${API}/contact-status?channel=whatsapp`)
+      .then((r) => r.json())
+      .then((rows: { contactId: string; contacted: boolean }[]) => {
+        if (!Array.isArray(rows)) return;
+        const map: Record<string, boolean> = {};
+        rows.forEach((s) => { map[s.contactId] = !!s.contacted; });
+        setContacted(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  const userName = localStorage.getItem("userName") ?? "";
+
+  const toggleContacted = async (number: string) => {
+    const next = !contacted[number];
+    setContacted((prev) => ({ ...prev, [number]: next })); // optimistic
+    try {
+      const res = await fetch(`${API}/contact-status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "whatsapp", contactId: number, contacted: next, contactedBy: userName }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setContacted((prev) => ({ ...prev, [number]: !next })); // revert on failure
+      toast.error("Couldn't update status");
+    }
+  };
 
   const q = query.trim().toLowerCase();
   const filtered = q
@@ -105,26 +154,51 @@ export default function WhatsAppLeads() {
             <p className="py-12 text-center text-sm text-muted-foreground">No leads found.</p>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((lead) => (
-                <div
-                  key={lead.number}
-                  className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow hover:shadow-md"
-                >
-                  {/* Avatar */}
-                  <Avatar size={48} />
+              {filtered.map((lead) => {
+                const tag = leadTag(lead.userCount);
+                const isContacted = !!contacted[lead.number];
+                return (
+                  <div
+                    key={lead.number}
+                    className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow hover:shadow-md"
+                  >
+                    {/* Top: avatar + name + number */}
+                    <div className="flex items-center gap-4">
+                      <Avatar size={48} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {lead.name || "—"}
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                          <Phone className="shrink-0" style={{ width: 12, height: 12 }} />
+                          <span className="truncate">{lead.number || "—"}</span>
+                        </div>
+                      </div>
+                    </div>
 
-                  {/* Info */}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {lead.name || "—"}
-                    </p>
-                    <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                      <Phone className="shrink-0" style={{ width: 12, height: 12 }} />
-                      <span className="truncate">{lead.number || "—"}</span>
+                    {/* Bottom: contacted toggle (left) + lead temperature (right) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        onClick={() => toggleContacted(lead.number)}
+                        title={isContacted ? "Contacted — click to mark not contacted" : "Mark as contacted"}
+                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9px] font-medium transition-colors ${
+                          isContacted
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400"
+                            : "border-border bg-muted/50 text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {isContacted && <Check className="h-2.5 w-2.5" />}
+                        {isContacted ? "Contacted" : "Not contacted"}
+                      </button>
+                      {tag && (
+                        <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium ${leadBadgeClass(tag)}`}>
+                          {tag}
+                        </span>
+                      )}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </>

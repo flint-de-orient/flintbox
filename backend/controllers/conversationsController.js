@@ -11,6 +11,7 @@ const getConversations = async (req, res) => {
           name:          { $last: "$name" },
           lastMessage:   { $first: "$message" },
           lastTimestamp: { $first: "$timestamp" },
+          userCount:     { $sum: { $cond: [{ $eq: ["$sender", "user"] }, 1, 0] } },
         },
       },
       { $sort: { lastTimestamp: -1 } },
@@ -21,6 +22,7 @@ const getConversations = async (req, res) => {
           name:          1,
           lastMessage:   1,
           lastTimestamp: 1,
+          userCount:     1,
         },
       },
     ]);

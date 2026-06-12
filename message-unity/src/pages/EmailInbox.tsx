@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatRelative, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useSearchParams } from "react-router-dom";
 
 const API = "/api-backend";
 const API_PROXY = "/api-backend";
@@ -47,6 +48,8 @@ export default function EmailInbox() {
   const userRole = localStorage.getItem("userRole") ?? "Admin";
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
+  const [searchParams] = useSearchParams();
+  const wantEmail = searchParams.get("email");
 
   // Fetch conversations on mount
   useEffect(() => {
@@ -75,7 +78,11 @@ export default function EmailInbox() {
       }
 
       setConversations(data);
-      if (data.length && !activeEmail) {
+      const target = wantEmail ? data.find((c) => c.email.toLowerCase() === wantEmail.toLowerCase()) : null;
+      if (target) {
+        setActiveEmail(target.email);
+        setActiveName(target.name);
+      } else if (data.length && !activeEmail) {
         setActiveEmail(data[0].email);
         setActiveName(data[0].name);
       }

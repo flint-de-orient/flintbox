@@ -14,6 +14,7 @@ const getInstaConversations = async (req, res) => {
           name:          { $last: "$name" },
           lastMessage:   { $first: "$message" },
           lastTimestamp: { $first: "$timestamp" },
+          userCount:     { $sum: { $cond: [{ $eq: ["$sender", "user"] }, 1, 0] } },
         },
       },
       { $match: { _id: { $ne: null, $ne: "" } } },
@@ -25,6 +26,7 @@ const getInstaConversations = async (req, res) => {
           name:          1,
           lastMessage:   1,
           lastTimestamp: 1,
+          userCount:     1,
         },
       },
     ]);

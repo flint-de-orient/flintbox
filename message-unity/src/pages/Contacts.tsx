@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { Search, Download } from "lucide-react";
+import { Search, Download, MessageSquare } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,26 @@ import { toast } from "sonner";
 
 const API = "/api-backend";
 const channels: (Channel | "all")[] = ["all", "whatsapp", "facebook", "instagram", "email"];
+
+type DateFilter = "newest" | "oldest" | "today" | "yesterday" | "week";
+const dateFilterOptions: { value: DateFilter; label: string }[] = [
+  { value: "newest",    label: "Newest contacts" },
+  { value: "oldest",    label: "Oldest contacts" },
+  { value: "today",     label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "week",      label: "Last 1 week" },
+];
+
+type LeadFilter = "all" | "hot" | "warm" | "cold";
+const leadFilterOptions: { value: LeadFilter; label: string }[] = [
+  { value: "all",  label: "All leads" },
+  { value: "hot",  label: "Hot leads" },
+  { value: "warm", label: "Warm leads" },
+  { value: "cold", label: "Cold leads" },
+];
+const LEAD_TAG: Record<Exclude<LeadFilter, "all">, string> = {
+  hot: "Hot lead", warm: "Warm lead", cold: "Cold lead",
+};
 
 const colorPalette = [
   "from-rose-400 to-pink-500",
@@ -24,6 +45,20 @@ const colorPalette = [
 ];
 const pickColor = (s: string) =>
   colorPalette[Math.abs([...s].reduce((a, c) => a + c.charCodeAt(0), 0)) % colorPalette.length];
+
+// Lead temperature from the number of messages the person sent (sender = "user").
+//   >= 5 → Hot · 3–4 (more than 2) → Warm · 1–2 → Cold · 0 → none
+function leadTag(userCount: number): string | null {
+  if (userCount >= 5) return "Hot lead";
+  if (userCount > 2)  return "Warm lead";
+  if (userCount >= 1) return "Cold lead";
+  return null;
+}
+const leadBadgeClass = (t: string) =>
+  t === "Hot lead"  ? "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+  : t === "Warm lead" ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400"
+  : t === "Cold lead" ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-400"
+  : "";
 
 interface UnifiedContact {
   id: string;
@@ -47,6 +82,8 @@ interface Employee {
 export default function Contacts() {
   const [query, setQuery]       = useState("");
   const [active, setActive]     = useState<Channel | "all">("all");
+  const [dateFilter, setDateFilter] = useState<DateFilter>("newest");
+  const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
   const [contacts, setContacts] = useState<UnifiedContact[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // contactId -> employeeId
@@ -55,6 +92,16 @@ export default function Contacts() {
   const userRole = localStorage.getItem("userRole") ?? "Admin";
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
+  const navigate = useNavigate();
+
+  // Open this contact's conversation in the right channel inbox.
+  const openConversation = (l: UnifiedContact) => {
+    const h = encodeURIComponent(l.handle);
+    if (l.channel === "facebook")       navigate(`/inbox/facebook?senderId=${h}`);
+    else if (l.channel === "instagram") navigate(`/inbox/instagram?senderId=${h}`);
+    else if (l.channel === "email")     navigate(`/inbox/email?email=${h}`);
+    else                                navigate(`/inbox/whatsapp?number=${h}`);
+  };
 
   // Load employees (admin only)
   useEffect(() => {
@@ -87,16 +134,19 @@ export default function Contacts() {
 
   // Load contacts
   useEffect(() => {
-    const toContact = (channel: Channel, id: string, name: string, handle: string, ts: string): UnifiedContact => ({
-      id: `${channel}-${id}`,
-      name: name || handle,
-      handle,
-      avatarColor: pickColor(id),
-      channel,
-      status: "open",
-      tags: [],
-      lastMessageAt: ts,
-    });
+    const toContact = (channel: Channel, id: string, name: string, handle: string, ts: string, userCount: number): UnifiedContact => {
+      const tag = leadTag(userCount);
+      return {
+        id: `${channel}-${id}`,
+        name: name || handle,
+        handle,
+        avatarColor: pickColor(id),
+        channel,
+        status: "open",
+        tags: tag ? [tag] : [],
+        lastMessageAt: ts,
+      };
+    };
 
     Promise.allSettled([
       fetch(`${API}/conversations`).then((r) => r.json()),
@@ -106,18 +156,18 @@ export default function Contacts() {
       const all: UnifiedContact[] = [];
 
       if (emailRes.status === "fulfilled" && Array.isArray(emailRes.value))
-        emailRes.value.forEach((c: { email: string; name: string; lastTimestamp: string }) =>
-          all.push(toContact("email", c.email, c.name, c.email, c.lastTimestamp))
+        emailRes.value.forEach((c: { email: string; name: string; lastTimestamp: string; userCount?: number }) =>
+          all.push(toContact("email", c.email, c.name, c.email, c.lastTimestamp, c.userCount ?? 0))
         );
 
       if (fbRes.status === "fulfilled" && Array.isArray(fbRes.value))
-        fbRes.value.forEach((c: { senderId: string; name: string; lastTimestamp: string }) =>
-          all.push(toContact("facebook", c.senderId, c.name, c.senderId, c.lastTimestamp))
+        fbRes.value.forEach((c: { senderId: string; name: string; lastTimestamp: string; userCount?: number }) =>
+          all.push(toContact("facebook", c.senderId, c.name, c.senderId, c.lastTimestamp, c.userCount ?? 0))
         );
 
       if (wpRes.status === "fulfilled" && Array.isArray(wpRes.value))
-        wpRes.value.forEach((c: { number: string; name: string; lastTimestamp: string }) =>
-          all.push(toContact("whatsapp", c.number, c.name, c.number, c.lastTimestamp))
+        wpRes.value.forEach((c: { number: string; name: string; lastTimestamp: string; userCount?: number }) =>
+          all.push(toContact("whatsapp", c.number, c.name, c.number, c.lastTimestamp, c.userCount ?? 0))
         );
 
       setContacts(all);
@@ -163,6 +213,7 @@ export default function Contacts() {
     }
 
     if (active !== "all") list = list.filter((l) => l.channel === active);
+    if (leadFilter !== "all") list = list.filter((l) => l.tags.includes(LEAD_TAG[leadFilter]));
     if (query.trim()) {
       const q = query.toLowerCase();
       list = list.filter(
@@ -172,8 +223,20 @@ export default function Contacts() {
           l.tags.some((t) => t.toLowerCase().includes(q))
       );
     }
-    return [...list].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
-  }, [contacts, query, active, isAdmin, assignments, userId]);
+    // Date-range filter
+    const ts = (l: UnifiedContact) => new Date(l.lastMessageAt).getTime();
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+    const yesterdayStart = new Date(todayStart); yesterdayStart.setDate(todayStart.getDate() - 1);
+    const weekStart = new Date(todayStart); weekStart.setDate(todayStart.getDate() - 6); // last 7 days incl. today
+
+    if (dateFilter === "today") list = list.filter((l) => ts(l) >= todayStart.getTime());
+    else if (dateFilter === "yesterday") list = list.filter((l) => ts(l) >= yesterdayStart.getTime() && ts(l) < todayStart.getTime());
+    else if (dateFilter === "week") list = list.filter((l) => ts(l) >= weekStart.getTime());
+
+    // Sort: newest-first by default; "oldest" reverses it.
+    const sorted = [...list].sort((a, b) => ts(b) - ts(a));
+    return dateFilter === "oldest" ? sorted.reverse() : sorted;
+  }, [contacts, query, active, isAdmin, assignments, userId, dateFilter, leadFilter]);
 
   const exportCSV = () => {
     const rows = [
@@ -202,9 +265,31 @@ export default function Contacts() {
             {isAdmin ? "All leads across every channel." : "Your assigned leads."}
           </p>
         </div>
-        <Button onClick={exportCSV} variant="outline" className="gap-2 rounded-md border-border hover:bg-neutral-100">
-          <Download className="h-4 w-4" /> Export CSV
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <select
+            value={leadFilter}
+            onChange={(e) => setLeadFilter(e.target.value as LeadFilter)}
+            aria-label="Filter contacts by lead temperature"
+            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
+          >
+            {leadFilterOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+          <select
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+            aria-label="Filter contacts by date"
+            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
+          >
+            {dateFilterOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+          <Button onClick={exportCSV} variant="outline" className="w-full gap-2 rounded-md border-border hover:bg-neutral-100 sm:w-auto">
+            <Download className="h-4 w-4" /> Export CSV
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -248,6 +333,14 @@ export default function Contacts() {
                 <span className={cn("flex h-7 w-7 items-center justify-center rounded-full", meta.bg)}>
                   <ChannelIcon channel={l.channel} className={cn("h-3.5 w-3.5", meta.color)} />
                 </span>
+                <button
+                  onClick={() => openConversation(l)}
+                  title="Open conversation"
+                  aria-label="Open conversation"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                </button>
               </li>
             );
           })}
@@ -291,7 +384,7 @@ export default function Contacts() {
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {l.tags.map((t) => (
-                        <Badge key={t} variant="outline" className="text-[11px]">{t}</Badge>
+                        <Badge key={t} variant="outline" className={cn("whitespace-nowrap text-[11px] font-medium", leadBadgeClass(t))}>{t}</Badge>
                       ))}
                       {l.tags.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
                     </div>
@@ -313,7 +406,17 @@ export default function Contacts() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {formatRelative(l.lastMessageAt)}
+                    <div className="flex items-center justify-between gap-2">
+                      <span>{formatRelative(l.lastMessageAt)}</span>
+                      <button
+                        onClick={() => openConversation(l)}
+                        title="Open conversation"
+                        aria-label="Open conversation"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        <MessageSquare className="h-4 w-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );

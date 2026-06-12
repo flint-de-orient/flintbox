@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, Send, X, Check, Paperclip, Image, FileText, Download } from "lucide-react";
 import { io, Socket } from "socket.io-client";
+import { useSearchParams } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { Input } from "@/components/ui/input";
 import { formatRelative, formatTime } from "@/lib/time";
@@ -282,6 +283,8 @@ export default function WhatsAppInbox() {
   const userRole = localStorage.getItem("userRole") ?? "Admin";
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
+  const [searchParams] = useSearchParams();
+  const wantNumber = searchParams.get("number");
 
   const tenantId = localStorage.getItem("tenantId") ?? "";
 
@@ -329,7 +332,9 @@ export default function WhatsAppInbox() {
       }
 
       setConversations(data);
-      if (data.length && !activeNumber) { setActiveNumber(data[0].number); setActiveName(data[0].name); }
+      const target = wantNumber ? data.find((c) => c.number === wantNumber) : null;
+      if (target) { setActiveNumber(target.number); setActiveName(target.name); }
+      else if (data.length && !activeNumber) { setActiveNumber(data[0].number); setActiveName(data[0].name); }
     } catch { toast.error("Failed to load conversations"); }
   };
 

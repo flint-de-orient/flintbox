@@ -1,4 +1,22 @@
-export function Avatar({ size = 40 }: { name?: string; color?: string; size?: number }) {
+export function Avatar({
+  size = 40,
+  src,
+}: {
+  name?: string;
+  color?: string;
+  size?: number;
+  src?: string;
+}) {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt="avatar"
+        className="inline-block shrink-0 rounded-full border border-border object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   return (
     <div
       className="relative inline-flex shrink-0 items-center justify-center rounded-full border border-border bg-muted"

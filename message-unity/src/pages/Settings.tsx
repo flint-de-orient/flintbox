@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Trash2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Trash2, Camera } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,12 +16,39 @@ interface Employee { _id: string; name: string; email: string; }
 const API = "/api-backend";
 const channels: Channel[] = ["whatsapp", "facebook", "instagram", "email"];
 
+// Downscale a chosen image to a small square-ish JPEG data URL so it stays tiny in the DB.
+function resizeImage(file: File, max = 256): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("no canvas context"));
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = reject;
+      img.src = reader.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function Settings() {
   const [name, setName]       = useState("");
   const [email, setEmail]     = useState("");
   const [role, setRole]       = useState("Admin");
   const [avatarColor]         = useState("from-violet-400 to-fuchsia-500");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [saving, setSaving]   = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [empName, setEmpName]     = useState("");
   const [empEmail, setEmpEmail]   = useState("");
@@ -48,9 +75,25 @@ export default function Settings() {
         setName(data.name ?? "");
         setEmail(data.email ?? "");
         setRole(data.role ?? "Admin");
+        setAvatarUrl(data.avatarUrl ?? "");
       })
       .catch(() => toast.error("Failed to load profile"));
   }, []);
+
+  const onPickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Please choose an image file"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("Image too large (max 5MB)"); return; }
+    try {
+      const dataUrl = await resizeImage(file, 256);
+      setAvatarUrl(dataUrl);
+      toast.success("Photo selected — click “Save changes” to update");
+    } catch {
+      toast.error("Couldn't process that image");
+    }
+  };
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,12 +102,14 @@ export default function Settings() {
       const res = await fetch(`${API}/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email }),
+        body: JSON.stringify({ name, email, avatarUrl }),
       });
       const data = await res.json();
       if (data.success) {
         toast.success("Profile updated successfully");
-        window.dispatchEvent(new Event("focus")); // trigger sidebar refresh
+        // Instantly update the sidebar avatar/name, plus refresh counts.
+        window.dispatchEvent(new CustomEvent("profile-updated", { detail: { name, email, avatarUrl } }));
+        window.dispatchEvent(new Event("focus"));
       } else {
         toast.error(data.error ?? "Failed to update profile");
       }
@@ -87,10 +132,34 @@ export default function Settings() {
       <section className="rounded-xl border border-border bg-card p-6 shadow-elegant">
         <h2 className="text-lg font-semibold">Profile</h2>
         <div className="mt-4 flex items-center gap-4">
-          <Avatar name={name || "?"} color={avatarColor} size={64} />
-          <div>
+          <div className="relative">
+            <Avatar name={name || "?"} color={avatarColor} size={64} src={avatarUrl || undefined} />
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPickPhoto} />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              title={avatarUrl ? "Change photo" : "Upload photo"}
+              aria-label={avatarUrl ? "Change photo" : "Upload photo"}
+              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card text-white shadow transition-opacity hover:opacity-90"
+              style={{ backgroundColor: "#062127" }}
+            >
+              <Camera className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="flex-1">
             <p className="font-semibold">{name}</p>
             <p className="text-sm text-muted-foreground">{role} · {email}</p>
+            {avatarUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-1 h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                onClick={() => setAvatarUrl("")}
+              >
+                Remove photo
+              </Button>
+            )}
           </div>
         </div>
         <form onSubmit={saveProfile} className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema({
   password:    { type: String, required: true },
   role:        { type: String, default: "Admin" },
   avatarColor: { type: String, default: "from-violet-400 to-fuchsia-500" },
+  avatarUrl:   { type: String, default: "" }, // profile photo (data URL or external URL)
 }, { timestamps: true });
 
 // email stays GLOBALLY unique so login (which runs before any tenant is known)
