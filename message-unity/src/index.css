@@ -269,3 +269,15 @@
   .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--color-neutral-300); border-radius: 3px; }
   .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
 }
+
+/* Glowing animated connector line for the notes timeline */
+@keyframes timeline-flow {
+  0%   { background-position: 50% 0%; }
+  100% { background-position: 50% 200%; }
+}
+.timeline-line {
+  background-image: linear-gradient(to bottom, rgba(16, 185, 129, 0.08), #10b981, rgba(16, 185, 129, 0.08));
+  background-size: 100% 200%;
+  animation: timeline-flow 1.8s linear infinite;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+}

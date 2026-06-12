@@ -13,31 +13,44 @@ router.get("/", async (req, res) => {
     const filter = {};
     if (req.query.channel) filter.channel = req.query.channel;
     const rows = await ContactStatus.find(filter)
-      .select("channel contactId contacted contactedAt contactedBy -_id");
+      .select("channel contactId contacted contactedAt contactedBy status note notes -_id");
     res.json(rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /contact-status — mark a contact contacted / not contacted (upsert)
-// body: { channel, contactId, contacted, contactedBy? }
+// POST /contact-status — upsert a contact's follow-up state.
+// body: { channel, contactId, status?, note?, contacted?, contactedBy? }
+const ALLOWED_STATUS = ["not_contacted", "contacted", "closed_won", "closed_lost"];
 router.post("/", async (req, res) => {
   try {
-    const { channel, contactId, contacted } = req.body;
+    const { channel, contactId } = req.body;
     if (!channel || !contactId)
       return res.status(400).json({ error: "channel and contactId are required" });
 
-    const isContacted = !!contacted;
+    const set = {};
+    if (req.body.status !== undefined && ALLOWED_STATUS.includes(req.body.status))
+      set.status = req.body.status;
+    if (req.body.note !== undefined) set.note = String(req.body.note);
+    if (Array.isArray(req.body.notes)) {
+      set.notes = req.body.notes.map((n) => ({
+        text:   String(n.text || ""),
+        author: String(n.author || ""),
+        at:     n.at ? new Date(n.at) : new Date(),
+        type:   String(n.type || "message"),
+      }));
+    }
+    if (req.body.contacted !== undefined) {
+      set.contacted = !!req.body.contacted;
+      set.contactedAt = req.body.contacted ? new Date() : null;
+    }
+    if (req.body.contactedBy !== undefined)
+      set.contactedBy = String(req.body.contactedBy || "").trim();
+
     const doc = await ContactStatus.findOneAndUpdate(
       { channel, contactId },
-      {
-        $set: {
-          contacted:   isContacted,
-          contactedAt: isContacted ? new Date() : null,
-          contactedBy: isContacted ? String(req.body.contactedBy || "").trim() : "",
-        },
-      },
+      { $set: set },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     res.json({ success: true, data: doc });

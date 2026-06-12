@@ -1,10 +1,11 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { Search, Download, MessageSquare } from "lucide-react";
+import { Search, Download, Phone, Mail, MessageSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Channel, channelMeta } from "@/data/mockLeads";
 import { formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,185 @@ const leadBadgeClass = (t: string) =>
   : t === "Cold lead" ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-400"
   : "";
 
+// Follow-up pipeline status options + the colour for the current value.
+const followUpOptions = [
+  { value: "not_contacted", label: "Not contacted" },
+  { value: "contacted",     label: "Contacted" },
+  { value: "closed_won",    label: "Closed Won" },
+  { value: "closed_lost",   label: "Closed Lost" },
+];
+const statusTextClass = (s: string) =>
+  s === "closed_won"    ? "text-emerald-600 dark:text-emerald-400"
+  : s === "closed_lost" ? "text-red-600 dark:text-red-400"
+  : s === "contacted"   ? "text-sky-600 dark:text-sky-400"
+  : "text-muted-foreground";
+const statusLabelMap: Record<string, string> = {
+  not_contacted: "Not contacted",
+  contacted: "Contacted",
+  closed_won: "Closed Won",
+  closed_lost: "Closed Lost",
+};
+
+interface NoteEntry { text: string; author: string; at: string; type?: string; }
+
+const noteTypes = [
+  { value: "call",    label: "Call",    Icon: Phone },
+  { value: "message", label: "Message", Icon: MessageSquare },
+  { value: "email",   label: "Email",   Icon: Mail },
+];
+const NoteTypeIcon = ({ type }: { type?: string }) => {
+  const Icon = type === "call" ? Phone : type === "email" ? Mail : MessageSquare;
+  return <Icon className="h-3.5 w-3.5" />;
+};
+
+// Form-style modal: a timeline of notes (Call / Message / Email) with add + edit.
+function NotesDialog({
+  open, status, notes, userName, onClose, onPersist,
+}: {
+  open: boolean;
+  status: string;
+  notes: NoteEntry[];
+  userName: string;
+  onClose: () => void;
+  onPersist: (notes: NoteEntry[]) => void;
+}) {
+  const [addDraft, setAddDraft] = useState("");
+  const [noteType, setNoteType] = useState<string>("call");
+  const [editIndex, setEditIndex] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [showAll, setShowAll] = useState(false);
+
+  const addNote = () => {
+    const text = addDraft.trim();
+    if (!text) return;
+    onPersist([...notes, { text, author: userName, at: new Date().toISOString(), type: noteType }]);
+    setAddDraft("");
+  };
+  const saveEdit = () => {
+    if (editIndex === null) return;
+    const text = editDraft.trim();
+    if (text) onPersist(notes.map((n, i) => (i === editIndex ? { ...n, text } : n)));
+    setEditIndex(null);
+    setEditDraft("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) { setAddDraft(""); setEditIndex(null); onClose(); } }}>
+      <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-bold tracking-tight">
+            {statusLabelMap[status] ?? "Notes"} · Activities
+          </DialogTitle>
+        </DialogHeader>
+
+        {/* Activity timeline (glowing connector between notes) */}
+        <div className="space-y-0">
+          {notes.length === 0 && (
+            <p className="rounded-xl border border-dashed border-border px-3 py-5 text-center text-sm text-muted-foreground">
+              No activity yet. Log your first note below.
+            </p>
+          )}
+          {(showAll ? notes : notes.slice(0, 2)).map((n, i, arr) => (
+            <div key={i} className="relative flex gap-3 pb-3 last:pb-1">
+              {i < arr.length - 1 && (
+                <span className="timeline-line absolute left-[13px] top-7 bottom-0 w-[2px] rounded-full" aria-hidden />
+              )}
+              <span className="relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-background text-emerald-600 shadow-sm dark:border-emerald-900 dark:text-emerald-400">
+                <NoteTypeIcon type={n.type} />
+              </span>
+              <div className="min-w-0 flex-1 rounded-md border border-border bg-muted/30 px-2.5 py-1.5">
+                {editIndex === i ? (
+                  <div className="space-y-2">
+                    <textarea
+                      value={editDraft}
+                      onChange={(e) => setEditDraft(e.target.value)}
+                      rows={2}
+                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={saveEdit}>Save</Button>
+                      <Button size="sm" variant="ghost" onClick={() => { setEditIndex(null); setEditDraft(""); }}>Cancel</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="whitespace-pre-wrap break-words text-sm">{n.text}</p>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className="truncate text-[10px] text-muted-foreground">
+                        {n.author || "—"}{n.at ? ` · ${new Date(n.at).toLocaleString()}` : ""}
+                      </span>
+                      <button
+                        onClick={() => { setEditIndex(i); setEditDraft(n.text); }}
+                        className="shrink-0 text-[10px] font-semibold text-primary hover:underline"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {notes.length > 2 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="mx-auto block py-0.5 text-xs font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+          >
+            {showAll ? "Show less" : `View all ${notes.length} Activities`}
+          </button>
+        )}
+
+        {/* Add-note form */}
+        <div className="space-y-3 rounded-md border border-border bg-card p-3">
+          <div>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Activity type</p>
+            <div className="grid grid-cols-3 gap-2">
+              {noteTypes.map(({ value, label, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setNoteType(value)}
+                  className={cn(
+                    "flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors",
+                    noteType === value
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                      : "border-border text-muted-foreground hover:bg-accent"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Note</p>
+            <textarea
+              value={addDraft}
+              onChange={(e) => setAddDraft(e.target.value)}
+              placeholder="Write what happened…"
+              rows={2}
+              className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+          <Button
+            onClick={addNote}
+            disabled={!addDraft.trim()}
+            size="sm"
+            className="w-full font-semibold text-white shadow-sm hover:opacity-90"
+            style={{ backgroundColor: "#10B981" }}
+          >
+            Add note
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 interface UnifiedContact {
   id: string;
   name: string;
@@ -84,6 +264,8 @@ export default function Contacts() {
   const [active, setActive]     = useState<Channel | "all">("all");
   const [dateFilter, setDateFilter] = useState<DateFilter>("newest");
   const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
+  const [followUp, setFollowUp] = useState<Record<string, { status: string; notes: NoteEntry[] }>>({});
+  const [modal, setModal] = useState<{ contact: UnifiedContact; status: string } | null>(null);
   const [contacts, setContacts] = useState<UnifiedContact[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // contactId -> employeeId
@@ -92,6 +274,7 @@ export default function Contacts() {
   const userRole = localStorage.getItem("userRole") ?? "Admin";
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
+  const userName = localStorage.getItem("userName") ?? "";
   const navigate = useNavigate();
 
   // Open this contact's conversation in the right channel inbox.
@@ -173,6 +356,60 @@ export default function Contacts() {
       setContacts(all);
     }).catch(() => toast.error("Failed to load contacts"));
   }, []);
+
+  // Load saved follow-up status + notes (shared across the team, tenant-scoped).
+  useEffect(() => {
+    fetch(`${API}/contact-status`)
+      .then((r) => r.json())
+      .then((rows: { channel: string; contactId: string; status?: string; note?: string; notes?: NoteEntry[] }[]) => {
+        if (!Array.isArray(rows)) return;
+        const map: Record<string, { status: string; notes: NoteEntry[] }> = {};
+        rows.forEach((s) => {
+          const notes: NoteEntry[] = Array.isArray(s.notes)
+            ? s.notes.map((n) => ({ text: n.text || "", author: n.author || "", at: n.at || "" }))
+            : (s.note ? [{ text: s.note, author: "", at: "" }] : []);
+          map[`${s.channel}-${s.contactId}`] = { status: s.status || "not_contacted", notes };
+        });
+        setFollowUp(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Save just the status (notes untouched).
+  const saveStatus = async (l: UnifiedContact, status: string) => {
+    setFollowUp((prev) => ({ ...prev, [l.id]: { status, notes: prev[l.id]?.notes ?? [] } }));
+    try {
+      const res = await fetch(`${API}/contact-status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: l.channel, contactId: l.handle, status, contactedBy: userName }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      toast.error("Couldn't update status");
+    }
+  };
+
+  // Changing the dropdown: save the status, and for an active status open the notes popup.
+  const onSelectStatus = (l: UnifiedContact, status: string) => {
+    saveStatus(l, status);
+    if (status !== "not_contacted") setModal({ contact: l, status });
+  };
+
+  // Save the full notes array (used by the popup add/edit).
+  const persistNotes = async (l: UnifiedContact, notes: NoteEntry[], status: string) => {
+    setFollowUp((prev) => ({ ...prev, [l.id]: { status, notes } }));
+    try {
+      const res = await fetch(`${API}/contact-status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: l.channel, contactId: l.handle, status, notes, contactedBy: userName }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      toast.error("Couldn't save note");
+    }
+  };
 
   const handleAssign = async (contactId: string, channel: Channel, employeeId: string) => {
     try {
@@ -322,25 +559,45 @@ export default function Contacts() {
         {/* Mobile */}
         <ul className="divide-y divide-border md:hidden">
           {filtered.map((l) => {
-            const meta = channelMeta[l.channel];
+            const fu = followUp[l.id] ?? { status: "not_contacted", notes: [] };
             return (
-              <li key={l.id} className="flex items-center gap-3 p-4">
-                <Avatar name={l.name} color={l.avatarColor} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{l.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{l.handle}</p>
+              <li key={l.id} className="flex flex-col gap-2.5 p-4">
+                <div className="flex items-center gap-3">
+                  <Avatar name={l.name} color={l.avatarColor} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{l.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{l.handle}</p>
+                  </div>
+                  <button
+                    onClick={() => openConversation(l)}
+                    title="Open conversation"
+                    aria-label="Open conversation"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    <ChannelIcon channel={l.channel} className="h-4 w-4" />
+                  </button>
                 </div>
-                <span className={cn("flex h-7 w-7 items-center justify-center rounded-full", meta.bg)}>
-                  <ChannelIcon channel={l.channel} className={cn("h-3.5 w-3.5", meta.color)} />
-                </span>
-                <button
-                  onClick={() => openConversation(l)}
-                  title="Open conversation"
-                  aria-label="Open conversation"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                </button>
+                <div className="flex flex-col gap-1.5">
+                  <select
+                    value={fu.status}
+                    onChange={(e) => onSelectStatus(l, e.target.value)}
+                    className={cn("rounded-md border border-border bg-background px-2 py-1.5 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring", statusTextClass(fu.status))}
+                  >
+                    {followUpOptions.map((o) => (
+                      <option key={o.value} value={o.value} className="text-foreground">{o.label}</option>
+                    ))}
+                  </select>
+                  {fu.status !== "not_contacted" && (
+                    <button
+                      type="button"
+                      onClick={() => setModal({ contact: l, status: fu.status })}
+                      className="inline-flex w-fit items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
+                    >
+                      <MessageSquare className="h-3 w-3" />
+                      {fu.notes.length > 0 ? `${fu.notes.length} note${fu.notes.length > 1 ? "s" : ""}` : "Add note"}
+                    </button>
+                  )}
+                </div>
               </li>
             );
           })}
@@ -351,7 +608,7 @@ export default function Contacts() {
           <thead className="border-b border-border bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-4 py-3 text-left font-semibold">Name</th>
-              <th className="px-4 py-3 text-left font-semibold">Channel</th>
+              <th className="px-4 py-3 text-left font-semibold">Follow up</th>
               <th className="px-4 py-3 text-left font-semibold">Status</th>
               <th className="px-4 py-3 text-left font-semibold">Tags</th>
               <th className="px-4 py-3 text-left font-semibold">Assigned</th>
@@ -360,9 +617,9 @@ export default function Contacts() {
           </thead>
           <tbody className="divide-y divide-border">
             {filtered.map((l) => {
-              const meta = channelMeta[l.channel];
+              const fu = followUp[l.id] ?? { status: "not_contacted", notes: [] };
               return (
-                <tr key={l.id} className="transition-colors hover:bg-accent/30">
+                <tr key={l.id} className="align-top transition-colors hover:bg-accent/30">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <Avatar name={l.name} color={l.avatarColor} size={36} />
@@ -373,10 +630,27 @@ export default function Contacts() {
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", meta.bg, meta.color)}>
-                      <ChannelIcon channel={l.channel} className="h-3 w-3" />
-                      {meta.label}
-                    </span>
+                    <div className="flex w-44 flex-col gap-1.5">
+                      <select
+                        value={fu.status}
+                        onChange={(e) => onSelectStatus(l, e.target.value)}
+                        className={cn("rounded-md border border-border bg-background px-2 py-1.5 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring", statusTextClass(fu.status))}
+                      >
+                        {followUpOptions.map((o) => (
+                          <option key={o.value} value={o.value} className="text-foreground">{o.label}</option>
+                        ))}
+                      </select>
+                      {fu.status !== "not_contacted" && (
+                        <button
+                          type="button"
+                          onClick={() => setModal({ contact: l, status: fu.status })}
+                          className="inline-flex w-fit items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
+                        >
+                          <MessageSquare className="h-3 w-3" />
+                          {fu.notes.length > 0 ? `${fu.notes.length} note${fu.notes.length > 1 ? "s" : ""}` : "Add note"}
+                        </button>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant="secondary" className="capitalize">{l.status}</Badge>
@@ -414,7 +688,7 @@ export default function Contacts() {
                         aria-label="Open conversation"
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                       >
-                        <MessageSquare className="h-4 w-4" />
+                        <ChannelIcon channel={l.channel} className="h-4 w-4" />
                       </button>
                     </div>
                   </td>
@@ -431,6 +705,17 @@ export default function Contacts() {
           </tbody>
         </table>
       </div>
+
+      {modal && (
+        <NotesDialog
+          open={!!modal}
+          status={modal.status}
+          notes={followUp[modal.contact.id]?.notes ?? []}
+          userName={userName}
+          onClose={() => setModal(null)}
+          onPersist={(notes) => persistNotes(modal.contact, notes, modal.status)}
+        />
+      )}
       </div>
     </div>
   );
