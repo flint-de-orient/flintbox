@@ -125,9 +125,9 @@ function NotesDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { setAddDraft(""); setEditIndex(null); onClose(); } }}>
-      <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+      <DialogContent className="flex max-h-[85vh] w-[calc(100vw_-_1.5rem)] max-w-xl flex-col overflow-y-auto overflow-x-hidden p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="text-lg font-bold tracking-tight">
+          <DialogTitle className="pr-8 text-lg font-bold tracking-tight">
             {statusLabelMap[status] ?? "Notes"} · Activities
           </DialogTitle>
         </DialogHeader>
@@ -165,7 +165,7 @@ function NotesDialog({
                   <>
                     <p className="whitespace-pre-wrap break-words text-sm">{n.text}</p>
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="truncate text-[10px] text-muted-foreground">
+                      <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">
                         {n.author || "—"}{n.at ? ` · ${new Date(n.at).toLocaleString()}` : ""}
                       </span>
                       <button
@@ -567,6 +567,9 @@ export default function Contacts() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{l.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{l.handle}</p>
+                    {l.tags.map((t) => (
+                      <span key={t} className={cn("mt-1 inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium", leadBadgeClass(t))}>{t}</span>
+                    ))}
                   </div>
                   <button
                     onClick={() => openConversation(l)}

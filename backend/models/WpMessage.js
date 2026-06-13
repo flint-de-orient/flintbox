@@ -8,6 +8,8 @@ const wpMessageSchema = new mongoose.Schema({
   sender:    { type: String, enum: ["user", "ai"], required: true },
   message:   { type: String, default: "" },
   image:     { type: String, default: null },
+  button_text: { type: String, default: "" },
+  button_url:  { type: String, default: "" },
   timestamp: { type: Date, default: Date.now },
 });
 

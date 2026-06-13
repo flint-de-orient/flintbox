@@ -129,7 +129,7 @@ export default function Settings() {
       </header>
 
       {/* Profile */}
-      <section className="rounded-xl border border-border bg-card p-6 shadow-elegant">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-elegant sm:p-6">
         <h2 className="text-lg font-semibold">Profile</h2>
         <div className="mt-4 flex items-center gap-4">
           <div className="relative">
@@ -146,9 +146,9 @@ export default function Settings() {
               <Camera className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="flex-1">
-            <p className="font-semibold">{name}</p>
-            <p className="text-sm text-muted-foreground">{role} · {email}</p>
+          <div className="min-w-0 flex-1">
+            <p className="break-words font-semibold">{name}</p>
+            <p className="break-all text-sm text-muted-foreground">{role} · {email}</p>
             {avatarUrl && (
               <Button
                 type="button"
@@ -196,7 +196,7 @@ export default function Settings() {
       </section>
 
       {/* Channel integrations */}
-      <section className="rounded-xl border border-border bg-card p-6 shadow-elegant">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-elegant sm:p-6">
         <h2 className="text-lg font-semibold">Channel integrations</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Connect your business accounts to sync leads automatically.
@@ -236,7 +236,7 @@ export default function Settings() {
 
       {/* Employee Management — admin only */}
       {isAdmin && (
-        <section className="rounded-xl border border-border bg-card p-6 shadow-elegant">
+        <section className="rounded-xl border border-border bg-card p-4 shadow-elegant sm:p-6">
           <h2 className="text-lg font-semibold">Employee Accounts</h2>
           <p className="mt-1 text-sm text-muted-foreground">Create employee logins and assign them to leads in Contacts.</p>
 
@@ -312,7 +312,7 @@ export default function Settings() {
       )}
 
       {/* Notifications */}
-      <section className="rounded-xl border border-border bg-card p-6 shadow-elegant">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-elegant sm:p-6">
         <h2 className="text-lg font-semibold">Notifications</h2>
         <ul className="mt-4 space-y-4">
           {[

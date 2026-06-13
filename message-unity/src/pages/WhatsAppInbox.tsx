@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Search, Send, X, Check, Paperclip, Image, FileText, Download } from "lucide-react";
+import { Search, Send, X, Check, Paperclip, Image, FileText, Download, ExternalLink } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useSearchParams } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
@@ -25,6 +25,8 @@ interface WpMessage {
   sender: "user" | "ai";
   message: string;
   image?: string | null;
+  button_text?: string;
+  button_url?: string;
   timestamp: string;
 }
 
@@ -153,6 +155,17 @@ function MessageBubble({ msg }: { msg: WpMessage }) {
         )}
         {msg.message && (
           <p className="whitespace-pre-wrap break-words leading-snug">{msg.message}</p>
+        )}
+        {msg.button_text && msg.button_url && (
+          <a
+            href={msg.button_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 flex items-center justify-center gap-1.5 rounded-md border-t border-black/10 pt-2 text-sm font-medium text-[#027eb5] hover:underline"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            {msg.button_text}
+          </a>
         )}
         <div className="mt-1 flex items-center justify-end gap-1">
           <span style={{ fontSize: "11px", color: "#667781" }}>{formatTime(msg.timestamp)}</span>

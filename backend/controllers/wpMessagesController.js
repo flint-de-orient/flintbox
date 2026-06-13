@@ -23,17 +23,19 @@ const getWpMessages = async (req, res) => {
       $expr: { $eq: [{ $trim: { input: "$number" } }, number] }
     })
       .sort({ timestamp: 1 })
-      .select("sender message image timestamp -_id")
+      .select("sender message image button_text button_url timestamp -_id")
       .lean();
 
     // Drop messages that are pure garbage ("null"/"undefined" text and no image)
     const messages = raw
       .map((m) => ({
         ...m,
-        message: isBadString(m.message) ? "" : m.message,
-        image:   isBadString(m.image)   ? null : m.image,
+        message:     isBadString(m.message)     ? "" : m.message,
+        image:       isBadString(m.image)       ? null : m.image,
+        button_text: isBadString(m.button_text) ? "" : m.button_text,
+        button_url:  isBadString(m.button_url)  ? "" : m.button_url,
       }))
-      .filter((m) => m.message || m.image);
+      .filter((m) => m.message || m.image || m.button_text);
 
     console.log(`[GET /wp/messages] ${messages.length} messages for ${number}`);
     return res.json(messages);

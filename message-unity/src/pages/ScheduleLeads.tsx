@@ -1,8 +1,9 @@
 import { useEffect, useState, Fragment } from "react";
 import {
-  GraduationCap, Phone, Mail, User, MapPin, RefreshCw, Inbox, ArrowLeft, Award, ChevronDown,
+  GraduationCap, User, Inbox, ArrowLeft, ChevronDown,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Application {
   _id: string;
@@ -25,8 +26,6 @@ function formatDate(dateStr?: string) {
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-const pill = "inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium";
-
 // One field in the expanded "full details" panel — shows the complete value, wrapping.
 function Field({ label, value }: { label: string; value?: string }) {
   return (
@@ -43,9 +42,11 @@ export default function ScheduleLeads() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Application | null>(null);
 
-  const fetchLeads = async () => {
-    setLoading(true);
+  // silent = background auto-refresh (no skeleton flash / error toast).
+  const fetchLeads = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       const res = await fetch("/api-backend/api/schedule");
@@ -53,45 +54,46 @@ export default function ScheduleLeads() {
       const data = await res.json();
       setLeads(data);
     } catch {
-      setError("Could not load applications. Make sure the backend is running.");
+      if (!silent) setError("Could not load applications. Make sure the backend is running.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
-  useEffect(() => { fetchLeads(); }, []);
+  useEffect(() => {
+    fetchLeads();
+    // Auto-refresh so new applications appear without a manual refresh.
+    const id = setInterval(() => fetchLeads(true), 15000);
+    const onFocus = () => fetchLeads(true);
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(id); window.removeEventListener("focus", onFocus); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <button
             onClick={() => navigate(-1)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card transition-colors hover:bg-muted"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card transition-colors hover:bg-muted sm:h-10 sm:w-10"
             aria-label="Go back"
           >
             <ArrowLeft className="h-4 w-4 text-muted-foreground" />
           </button>
-          <div className="flex h-10 w-10 items-center justify-center rounded-md text-white shadow-sm" style={{ backgroundColor: "#062127" }}>
-            <GraduationCap className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white shadow-sm sm:h-10 sm:w-10" style={{ backgroundColor: "#062127" }}>
+            <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Admission Applications</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-bold tracking-tight sm:text-2xl md:text-3xl">Admission Applications</h1>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
               {leads.length} application{leads.length !== 1 ? "s" : ""} received
-              {leads.length > 0 && " · click a row for full details"}
+              {leads.length > 0 && " · tap to view details"}
             </p>
           </div>
         </div>
-        <button
-          onClick={fetchLeads}
-          className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
       </header>
 
       {/* Error */}
@@ -196,61 +198,58 @@ export default function ScheduleLeads() {
             </table>
           </div>
 
-          {/* Cards — mobile */}
-          <div className="space-y-3 md:hidden">
-            {leads.map((lead, i) => (
-              <div key={lead._id} className="rounded-2xl border border-border bg-card p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">#{i + 1}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(lead.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 font-medium">
-                  <User className="h-4 w-4 text-muted-foreground" />
-                  {lead.name}
-                  {lead.gender && <span className="text-xs font-normal text-muted-foreground">· {lead.gender}</span>}
-                </div>
-
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Phone className="h-4 w-4 shrink-0" />
-                  {lead.phone}
-                </div>
-                {lead.email && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground break-all">
-                    <Mail className="h-4 w-4 shrink-0" />
-                    {lead.email}
+          {/* Cards — mobile (compact; tap to open full details) */}
+          <div className="space-y-2.5 md:hidden">
+            {leads.map((lead) => (
+              <button
+                key={lead._id}
+                onClick={() => setSelected(lead)}
+                className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left shadow-sm transition-colors hover:bg-muted/40"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <User className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-semibold">{lead.name}</p>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(lead.createdAt)}</span>
                   </div>
-                )}
-                {lead.address && (
-                  <div className="flex items-start gap-2 text-sm text-muted-foreground">
-                    <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>{lead.address}{lead.pincode ? ` — ${lead.pincode}` : ""}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 flex-wrap pt-1">
-                  {lead.dob && (
-                    <span className={`${pill} bg-muted text-muted-foreground`}>DOB: {formatDate(lead.dob)}</span>
-                  )}
-                  {lead.course && (
-                    <span className={pill} style={{ backgroundColor: "rgba(16,185,129,0.10)", color: "#059669" }}>
-                      <GraduationCap className="h-3 w-3" />
-                      {lead.course}
-                    </span>
-                  )}
-                  {lead.qualification && (
-                    <span className={`${pill} bg-emerald-500/10 text-emerald-600 dark:text-emerald-400`}>
-                      <Award className="h-3 w-3" />
-                      {lead.qualification}
-                    </span>
-                  )}
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {lead.course || "—"}{lead.phone ? ` · ${lead.phone}` : ""}
+                  </p>
                 </div>
-              </div>
+                <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />
+              </button>
             ))}
           </div>
         </>
+      )}
+
+      {/* Full-details popup (mobile) */}
+      {selected && (
+        <Dialog open={!!selected} onOpenChange={(o) => { if (!o) setSelected(null); }}>
+          <DialogContent className="flex max-h-[85vh] w-[calc(100vw_-_1.5rem)] max-w-md flex-col overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+            <DialogHeader>
+              <DialogTitle className="pr-8 text-lg font-bold tracking-tight">{selected.name}</DialogTitle>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+              <Field label="Gender" value={selected.gender} />
+              <Field label="DOB" value={formatDate(selected.dob)} />
+              <Field label="Mobile" value={selected.phone} />
+              <Field label="Pincode" value={selected.pincode} />
+              <div className="col-span-2"><Field label="Email" value={selected.email} /></div>
+              <Field label="Course" value={selected.course} />
+              <Field label="Qualification" value={selected.qualification} />
+              <div className="col-span-2"><Field label="Address" value={selected.address} /></div>
+              <div className="col-span-2">
+                <Field
+                  label="Applied On"
+                  value={new Date(selected.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                />
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
       </div>
     </div>
