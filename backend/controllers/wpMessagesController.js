@@ -52,6 +52,9 @@ const saveWpMessage = async (req, res) => {
     const message = firstValid(req.body.message, req.body.text, req.body.body);
     const image   = isBadString(req.body.image) ? null : req.body.image;
     const sender  = req.body.sender || "user";
+    // Optional CTA button on AI replies (n8n sends button_text / button_url).
+    const button_text = firstValid(req.body.button_text, req.body.buttonText);
+    const button_url  = firstValid(req.body.button_url, req.body.buttonUrl);
 
     console.log("BODY:", req.body);
 
@@ -64,7 +67,7 @@ const saveWpMessage = async (req, res) => {
 
     // tenant_id is stamped automatically by tenantPlugin from the request context
     // (set by resolveInboundTenant before this handler runs).
-    const saved = await WpMessage.create({ number, name, message, image, sender, timestamp: new Date() });
+    const saved = await WpMessage.create({ number, name, message, image, sender, button_text, button_url, timestamp: new Date() });
 
     // Emit real-time events, namespaced by tenant so they never leak across tenants.
     const io  = req.app.get("io");
