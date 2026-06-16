@@ -1,6 +1,6 @@
 import { useEffect, useState, Fragment } from "react";
 import {
-  GraduationCap, User, Inbox, ArrowLeft, ChevronDown,
+  GraduationCap, User, Inbox, ArrowLeft, ChevronDown, CalendarCheck,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +16,9 @@ interface Application {
   pincode?: string;
   course?: string;
   qualification?: string;
+  project?: string;
+  visit_date?: string;
+  visit_time?: string;
   createdAt: string;
 }
 
@@ -43,6 +46,8 @@ export default function ScheduleLeads() {
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [selected, setSelected] = useState<Application | null>(null);
+  // easymakan gets a simplified site-visit view (name/mobile/project/date/time).
+  const isEasymakan = (localStorage.getItem("tenantSlug") ?? "nawjan") === "easymakan";
 
   // silent = background auto-refresh (no skeleton flash / error toast).
   const fetchLeads = async (silent = false) => {
@@ -84,12 +89,16 @@ export default function ScheduleLeads() {
             <ArrowLeft className="h-4 w-4 text-muted-foreground" />
           </button>
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white shadow-sm sm:h-10 sm:w-10" style={{ backgroundColor: "#062127" }}>
-            <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />
+            {isEasymakan
+              ? <CalendarCheck className="h-4 w-4 sm:h-5 sm:w-5" />
+              : <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />}
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold tracking-tight sm:text-2xl md:text-3xl">Admission Applications</h1>
+            <h1 className="truncate text-lg font-bold tracking-tight sm:text-2xl md:text-3xl">
+              {isEasymakan ? "Schedule Booking" : "Admission Applications"}
+            </h1>
             <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
-              {leads.length} application{leads.length !== 1 ? "s" : ""} received
+              {leads.length} {isEasymakan ? "booking" : "application"}{leads.length !== 1 ? "s" : ""} received
               {leads.length > 0 && " · tap to view details"}
             </p>
           </div>
@@ -125,6 +134,29 @@ export default function ScheduleLeads() {
       {!loading && leads.length > 0 && (
         <>
           <div className="hidden md:block rounded-2xl border border-border bg-card shadow-sm">
+            {isEasymakan ? (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  {["#", "Name", "Mobile", "Project", "Date", "Time"].map((h) => (
+                    <th key={h} className="px-4 py-3 font-semibold">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {leads.map((lead, i) => (
+                  <tr key={lead._id} className="border-b border-border/50 align-middle transition-colors last:border-0 hover:bg-muted/30">
+                    <td className="px-4 py-3 text-muted-foreground">{i + 1}</td>
+                    <td className="px-4 py-3 font-medium">{lead.name}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{lead.phone}</td>
+                    <td className="px-4 py-3 font-medium text-emerald-600 dark:text-emerald-400">{lead.project || "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_date || "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_time || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            ) : (
             <table className="w-full table-fixed text-xs">
               <colgroup>
                 <col className="w-[4%]" />
@@ -175,6 +207,9 @@ export default function ScheduleLeads() {
                           <td colSpan={10} className="px-4 py-4">
                             <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
                               <Field label="Name" value={lead.name} />
+                              {lead.project && <Field label="Project" value={lead.project} />}
+                              {lead.visit_date && <Field label="Visit Date" value={lead.visit_date} />}
+                              {lead.visit_time && <Field label="Visit Time" value={lead.visit_time} />}
                               <Field label="Gender" value={lead.gender} />
                               <Field label="DOB" value={formatDate(lead.dob)} />
                               <Field label="Mobile" value={lead.phone} />
@@ -196,6 +231,7 @@ export default function ScheduleLeads() {
                 })}
               </tbody>
             </table>
+            )}
           </div>
 
           {/* Cards — mobile (compact; tap to open full details) */}
@@ -215,7 +251,7 @@ export default function ScheduleLeads() {
                     <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(lead.createdAt)}</span>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {lead.course || "—"}{lead.phone ? ` · ${lead.phone}` : ""}
+                    {lead.project || lead.course || "—"}{lead.phone ? ` · ${lead.phone}` : ""}
                   </p>
                 </div>
                 <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />
@@ -233,6 +269,15 @@ export default function ScheduleLeads() {
               <DialogTitle className="pr-8 text-lg font-bold tracking-tight">{selected.name}</DialogTitle>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+              {isEasymakan ? (
+              <>
+                <Field label="Mobile" value={selected.phone} />
+                <Field label="Project" value={selected.project} />
+                <Field label="Visit Date" value={selected.visit_date} />
+                <Field label="Visit Time" value={selected.visit_time} />
+              </>
+              ) : (
+              <>
               <Field label="Gender" value={selected.gender} />
               <Field label="DOB" value={formatDate(selected.dob)} />
               <Field label="Mobile" value={selected.phone} />
@@ -247,6 +292,8 @@ export default function ScheduleLeads() {
                   value={new Date(selected.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                 />
               </div>
+              </>
+              )}
             </div>
           </DialogContent>
         </Dialog>

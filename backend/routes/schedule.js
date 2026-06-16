@@ -7,14 +7,15 @@ const router   = express.Router();
 // Public form. Tenant comes from tenant_slug in the body (the form sends it,
 // derived from the per-tenant link e.g. /schedule?tenant=nawjan). No login.
 router.post("/", resolveInboundTenant(null), async (req, res) => {
-  const { name, dob, gender, phone, email, address, pincode, course, qualification } = req.body;
-  if (!name || !phone || !email || !course)
-    return res.status(400).json({ error: "name, phone, email and course are required" });
+    const { name, dob, gender, phone, email, address, pincode, course, qualification, visit_date, visit_time, project } = req.body;
+  // Only name + phone are universally required (easymakan site-visit form has no email/course).
+  if (!name || !phone)
+    return res.status(400).json({ error: "name and phone are required" });
   try {
     // tenant_id stamped by tenantPlugin from the resolved context;
     // tenant_slug stored too (resolved tenant on req.tenant, e.g. "nawjan").
     const entry = await Schedule.create({
-      name, dob, gender, phone, email, address, pincode, course, qualification,
+      name, dob, gender, phone, email, address, pincode, course, qualification, visit_date, visit_time, project,
       tenant_slug: req.tenant?.slug || req.body.tenant_slug || "",
     });
     console.log("[POST /api/schedule] Saved:", entry._id);

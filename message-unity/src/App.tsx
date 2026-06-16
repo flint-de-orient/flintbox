@@ -19,6 +19,7 @@ import WhatsAppInbox from "./pages/WhatsAppInbox";
 import FacebookInbox from "./pages/FacebookInbox";
 import Contacts from "./pages/Contacts";
 import Schedule from "./pages/Schedule";
+import EasymakanSchedule from "./pages/EasymakanSchedule";
 import ScheduleLeads from "./pages/ScheduleLeads";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
@@ -62,6 +63,7 @@ const App = () => (
             <Route path="/login"     element={<Login />} />
             <Route path="/register"  element={<Register />} />
             <Route path="/schedule"  element={<Schedule />} />
+            <Route path="/easymakan-schedule" element={<EasymakanSchedule />} />
 
             {/* Protected app routes */}
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>

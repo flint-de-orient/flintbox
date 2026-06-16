@@ -14,6 +14,9 @@ const scheduleSchema = new mongoose.Schema(
     pincode:       { type: String, default: "" },
     course:        { type: String, default: "" },
     qualification: { type: String, default: "" },
+    visit_date:    { type: String, default: "" }, // easymakan site-visit booking
+    visit_time:    { type: String, default: "" },
+    project:       { type: String, default: "" }, // easymakan project of interest
   },
   { timestamps: true }
 );

@@ -52,6 +52,7 @@ export default function AppLayout() {
   const userName = localStorage.getItem("userName") ?? "";
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
+  const tenantSlug = localStorage.getItem("tenantSlug") ?? "nawjan";
   const mainNav  = isAdmin ? adminNav : employeeNav;
 
   const fetchProfile = () => {
@@ -143,13 +144,17 @@ export default function AppLayout() {
               style={({ isActive }) => isActive ? { backgroundColor: "#10B981" } : {}}
             >
               <item.icon className="h-4 w-4" />
-              {item.label}
+              {item.to === "/schedule-leads" && tenantSlug === "easymakan" ? "Schedule Booking" : item.label}
             </NavLink>
           ))}
 
           {isAdmin && (
             <button
-              onClick={() => { window.open("/schedule", "_blank"); setOpen(false); }}
+              onClick={() => {
+                const slug = localStorage.getItem("tenantSlug") ?? "nawjan";
+                window.open(slug === "easymakan" ? "/easymakan-schedule" : "/schedule", "_blank");
+                setOpen(false);
+              }}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <CalendarDays className="h-4 w-4" />

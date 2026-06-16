@@ -10,8 +10,11 @@ import { toast } from "sonner";
 
 const API = "/api-backend";
 const API_PROXY = "/api-backend";
-// Nawjan Institute of Nursing — WhatsApp send webhook (clicking Send posts here).
-const N8N_WP_WEBHOOK = "https://nawjan.flintdeorient.in/webhook/wp";
+// Per-tenant WhatsApp send webhooks (clicking Send posts here).
+const WP_WEBHOOKS: Record<string, string> = {
+  nawjan:    "https://nawjan.flintdeorient.in/webhook/wp",
+  easymakan: "https://n8n.flintdeorient.in/webhook/whatsapp",
+};
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 interface Conversation {
@@ -300,6 +303,8 @@ export default function WhatsAppInbox() {
   const wantNumber = searchParams.get("number");
 
   const tenantId = localStorage.getItem("tenantId") ?? "";
+  // WhatsApp send webhook for the logged-in tenant (falls back to nawjan).
+  const wpWebhook = WP_WEBHOOKS[localStorage.getItem("tenantSlug") ?? "nawjan"] ?? WP_WEBHOOKS.nawjan;
 
   useEffect(() => {
     const socket = io();
@@ -376,9 +381,9 @@ export default function WhatsAppInbox() {
         formData.append("message", text);
         formData.append("fileType", file.type);
         formData.append("file", file.file);
-        await fetch(N8N_WP_WEBHOOK, { method: "POST", body: formData });
+        await fetch(wpWebhook, { method: "POST", body: formData });
       } else {
-        await fetch(N8N_WP_WEBHOOK, {
+        await fetch(wpWebhook, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ number: activeNumber, name: activeName, message: text }),
