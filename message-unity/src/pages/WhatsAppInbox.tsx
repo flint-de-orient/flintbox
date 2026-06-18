@@ -170,6 +170,22 @@ function MessageBubble({ msg }: { msg: WpMessage }) {
             {msg.button_text}
           </a>
         )}
+        {msg.button_text && !msg.button_url && (
+          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-black/10 pt-2">
+            {msg.button_text.split("|").map((label, i) => {
+              const text = label.trim();
+              if (!text) return null;
+              return (
+                <span
+                  key={i}
+                  className="rounded-full border border-[#027eb5]/30 bg-white/70 px-3 py-1 text-xs font-medium text-[#027eb5]"
+                >
+                  {text}
+                </span>
+              );
+            })}
+          </div>
+        )}
         <div className="mt-1 flex items-center justify-end gap-1">
           <span style={{ fontSize: "11px", color: "#667781" }}>{formatTime(msg.timestamp)}</span>
           {!isUser && (

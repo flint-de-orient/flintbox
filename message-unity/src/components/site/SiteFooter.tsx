@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
 
 const cols = [
   {
@@ -36,9 +35,7 @@ export function SiteFooter() {
       <div className="container-page grid gap-10 py-16 md:grid-cols-5">
         <div className="md:col-span-2">
           <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: "#10B981" }}>
-              <MessageCircle className="h-5 w-5 text-white" strokeWidth={2.5} />
-            </div>
+            <img src="/image.jpg" alt="FlintBox logo" className="h-9 w-9 rounded-lg object-cover" />
             <span className="text-base font-bold tracking-tight">FlintBox</span>
           </Link>
           <p className="mt-4 max-w-xs text-sm text-muted-foreground">
