@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Demo Request - Flintbox AI</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .email-wrapper {
+            width: 100%;
+            background-color: #f4f7f6;
+            padding: 40px 0;
+        }
+        .email-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
+        }
+        .email-header {
+            background-color: #1eb582; /* Flintbox Green */
+            padding: 35px 20px;
+            text-align: center;
+        }
+        .email-header img {
+            width: 60px;
+            height: auto;
+            margin-bottom: 15px;
+        }
+        .email-header h1 {
+            color: #ffffff;
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .email-body {
+            padding: 40px 30px;
+            color: #333333;
+        }
+        .email-body p.intro {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #555555;
+            margin-top: 0;
+            margin-bottom: 30px;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .data-table th, .data-table td {
+            padding: 15px 0;
+            border-bottom: 1px solid #eeeeee;
+            text-align: left;
+        }
+        .data-table th {
+            width: 35%;
+            color: #888888;
+            font-weight: 500;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .data-table td {
+            font-size: 16px;
+            font-weight: 600;
+            color: #222222;
+        }
+        .message-box {
+            background-color: #f9fdfa;
+            border-left: 4px solid #1eb582;
+            padding: 20px;
+            margin-top: 30px;
+            border-radius: 0 8px 8px 0;
+        }
+        .message-box h4 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: #1eb582;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .message-box p {
+            margin: 0;
+            font-size: 15px;
+            line-height: 1.6;
+            color: #444444;
+            font-weight: 500;
+            font-style: italic;
+        }
+        .email-footer {
+            background-color: #fafafa;
+            padding: 25px;
+            text-align: center;
+            border-top: 1px solid #eeeeee;
+        }
+        .email-footer p {
+            margin: 5px 0;
+            font-size: 13px;
+            color: #999999;
+        }
+        .email-footer a {
+            color: #1eb582;
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="email-wrapper">
+        <div class="email-container">
+            <div class="email-header">
+                <img src="cid:flintboxlogo" alt="Flintbox AI Logo" width="60" style="width:60px;height:auto;display:inline-block;margin-bottom:15px;">
+                <h1>New Demo Request</h1>
+            </div>
+
+            <div class="email-body">
+                <p class="intro">Hello Admin,<br><br>You have received a new 'Request a Demo' submission from the website. Here are the prospect's details:</p>
+
+                <table class="data-table">
+                    <tr>
+                        <th>Full Name</th>
+                        <td>{{First_name}} {{Last_name}}</td>
+                    </tr>
+                    <tr>
+                        <th>Work Email</th>
+                        <td><a href="mailto:{{Work_email}}" style="color: #1eb582; text-decoration: none;">{{Work_email}}</a></td>
+                    </tr>
+                    <tr>
+                        <th>Company</th>
+                        <td>{{Company}}</td>
+                    </tr>
+                    <tr>
+                        <th>Mobile Number</th>
+                        <td>{{Mobile_number}}</td>
+                    </tr>
+                </table>
+
+                <div class="message-box">
+                    <h4>How can we help?</h4>
+                    <p>"{{How_can_we_help}}"</p>
+                </div>
+            </div>
+
+            <div class="email-footer">
+                <p>&copy; 2026 <strong>Flintbox AI</strong>. All rights reserved.</p>
+                <p><a href="https://flintbox.io">flintbox.io</a> | Ph: 8100654651</p>
+                <p style="font-size: 11px; margin-top: 15px;">This is an automated notification from your website.</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

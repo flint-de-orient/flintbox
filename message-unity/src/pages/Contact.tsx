@@ -4,6 +4,45 @@ import { useState } from "react";
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
+    const fd = new FormData(e.currentTarget);
+    const payload = {
+      firstName: String(fd.get("first") ?? "").trim(),
+      lastName: String(fd.get("last") ?? "").trim(),
+      workEmail: String(fd.get("email") ?? "").trim(),
+      company: String(fd.get("company") ?? "").trim(),
+      mobile: String(fd.get("mobile") ?? "").trim(),
+      helpMessage: String(fd.get("message") ?? "").trim(),
+    };
+
+    if (!payload.firstName || !payload.workEmail) {
+      setError("Please enter your first name and work email.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api-backend/demo-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Request failed.");
+      }
+      setSubmitted(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SiteShell>
@@ -25,9 +64,9 @@ export default function ContactPage() {
           <div className="md:col-span-2">
             <div className="space-y-5">
               {[
-                { i: Mail, t: "Email", d: "hello@flintbox.io" },
-                { i: MessageCircle, t: "Live chat", d: "Mon–Fri · 9am–6pm CET" },
-                { i: MapPin, t: "Studios", d: "Stockholm · Bengaluru" },
+                { i: Mail, t: "Email", d: "support@flintbox.io" },
+                { i: MessageCircle, t: "Live chat", d: "24×7" },
+                { i: MapPin, t: "Studios", d: "P S ABACUS . NH12, Action Area IIE, Reckjoani, New Town, West Bengal 700161" },
               ].map((c) => (
                 <div key={c.t} className="flex items-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-green-50 text-green-600">
@@ -45,7 +84,7 @@ export default function ContactPage() {
           <div className="md:col-span-3">
             <form
               className="rounded-2xl border border-border bg-card p-8 shadow-md"
-              onSubmit={(e) => { e.preventDefault(); setSubmitted(true); }}
+              onSubmit={handleSubmit}
             >
               {submitted ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -61,7 +100,7 @@ export default function ContactPage() {
                   <Field label="Last name" name="last" />
                   <Field label="Work email" name="email" type="email" className="sm:col-span-2" />
                   <Field label="Company" name="company" />
-                  <Field label="Team size" name="size" placeholder="e.g. 5–20" />
+                  <Field label="Mobile number" name="mobile" type="tel" placeholder="e.g. +91 98765 43210" numericOnly />
                   <div className="sm:col-span-2">
                     <label className="mb-1.5 block text-xs font-medium">How can we help?</label>
                     <textarea
@@ -71,11 +110,15 @@ export default function ContactPage() {
                       placeholder="Tell us about your channels, tools and goals…"
                     />
                   </div>
+                  {error && (
+                    <p className="sm:col-span-2 -mb-1 text-sm text-red-600">{error}</p>
+                  )}
                   <button
                     type="submit"
-                    className="sm:col-span-2 inline-flex h-12 items-center justify-center rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5"
+                    disabled={loading}
+                    className="sm:col-span-2 inline-flex h-12 items-center justify-center rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                   >
-                    Request a demo
+                    {loading ? "Sending…" : "Request a demo"}
                   </button>
                 </div>
               )}
@@ -87,12 +130,18 @@ export default function ContactPage() {
   );
 }
 
-function Field({ label, name, type = "text", placeholder, className = "" }: { label: string; name: string; type?: string; placeholder?: string; className?: string }) {
+function Field({ label, name, type = "text", placeholder, className = "", numericOnly = false }: { label: string; name: string; type?: string; placeholder?: string; className?: string; numericOnly?: boolean }) {
   return (
     <div className={className}>
       <label htmlFor={name} className="mb-1.5 block text-xs font-medium">{label}</label>
       <input
         id={name} name={name} type={type} placeholder={placeholder}
+        inputMode={numericOnly ? "tel" : undefined}
+        onInput={numericOnly ? (e) => {
+          const el = e.currentTarget;
+          // Allow only digits and common phone characters — strip everything else (e.g. letters).
+          el.value = el.value.replace(/[^0-9+\-\s()]/g, "");
+        } : undefined}
         className="w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm shadow-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/20"
       />
     </div>

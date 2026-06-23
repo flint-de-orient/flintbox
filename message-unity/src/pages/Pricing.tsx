@@ -4,22 +4,28 @@ import { Check, Sparkles } from "lucide-react";
 
 const tiers = [
   {
-    name: "Starter", price: "$0", cadence: "free forever",
-    blurb: "For solo operators getting started.",
-    features: ["1 user", "2 channels", "100 conversations / mo", "Community support"],
-    cta: "Start free", highlight: false,
+    name: "Starter", price: "₹2,499", cadence: "/mo",
+    blurb: "For solos & single-channel businesses.",
+    features: ["WA+IG+FB", "1,000 convos/mo", "2 team members", "Bilingual EN + HI + Bengali", "24x7 Email & Chat Support"],
+    cta: "Select Plan", highlight: false,
   },
   {
-    name: "Team", price: "$49", cadence: "/ user / month",
-    blurb: "For growing teams that close every lead.",
-    features: ["Unlimited channels", "AI smart replies", "Routing rules & shared notes", "Priority support", "Public scheduling page"],
-    cta: "Start 14-day trial", highlight: true,
+    name: "Growth", price: "₹5,999", cadence: "/mo",
+    blurb: "For most SMEs — clinics, salons, real estate, etc.",
+    features: ["WA+IG+FB acct", "5,000 convos/mo", "5 team members", "AI Automation: Answer queries, collect information, send reminders & more", "Custom AI agent", "CRM integration", "Bilingual EN + HI + Bengali", "24x7 Email & Chat Support: Basic SLAs to support your operations"],
+    cta: "Select Plan", highlight: true,
   },
   {
-    name: "Business", price: "Custom", cadence: "talk to sales",
-    blurb: "For large orgs with security & scale needs.",
-    features: ["SSO & SCIM", "Dedicated CSM", "SLA & data residency", "Custom integrations", "Audit log & granular roles"],
-    cta: "Contact sales", highlight: false,
+    name: "Pro", price: "₹12,999", cadence: "/mo",
+    blurb: "For multi-location, multi-team businesses.",
+    features: ["WA+IG+FB accts", "15,000 convos/mo", "Unlimited team", "Custom AI agent", "Real-time analytics", "Bilingual EN + HI + Bengali", "24x7 Email & Chat Support: Standard SLAs to support your operations"],
+    cta: "Select Plan", highlight: false,
+  },
+  {
+    name: "Enterprise", price: "Custom", cadence: "pricing",
+    blurb: "For chains, franchises, white-label.",
+    features: ["Unlimited", "Custom volume", "Multi-tenant", "White-label opt", "Custom SLA", "Custom infra", "Priority 24x7 Email & Chat support, with access to paid TAM services"],
+    cta: "Contact Sales", highlight: false,
   },
 ];
 
@@ -38,7 +44,7 @@ export default function PricingPage() {
       </section>
 
       <section className="container-page pb-24">
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-4">
           {tiers.map((t) => (
             <div key={t.name} className={`relative flex flex-col rounded-2xl border p-8 ${t.highlight ? "border-primary/40 bg-card shadow-lg ring-1 ring-primary/20" : "border-border bg-card shadow-sm"}`}>
               {t.highlight && (
@@ -49,13 +55,13 @@ export default function PricingPage() {
               <h3 className="text-lg font-bold">{t.name}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{t.blurb}</p>
               <div className="mt-6 flex items-baseline gap-2">
-                <span className="text-5xl font-bold tracking-tight">{t.price}</span>
+                <span className="text-4xl font-bold tracking-tight">{t.price}</span>
                 <span className="text-sm text-muted-foreground">{t.cadence}</span>
               </div>
-              <ul className="mt-6 space-y-3 text-sm">
+              <ul className={`mt-6 text-sm ${t.name === "Starter" ? "space-y-3" : "space-y-1 leading-snug"}`}>
                 {t.features.map((f) => (
                   <li key={f} className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 text-green-500" /> {f}
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-500" /> {f}
                   </li>
                 ))}
               </ul>

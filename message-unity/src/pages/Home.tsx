@@ -129,15 +129,6 @@ function Hero() {
 
           {/* Social proof */}
           <div className="mt-7 flex flex-col items-center justify-center gap-2.5 sm:flex-row sm:gap-4">
-            <div className="flex -space-x-2">
-              {["#10B981", "#3B82F6", "#f59e0b", "#ec4899", "#8b5cf6"].map((c, i) => (
-                <span
-                  key={i}
-                  className="inline-block h-7 w-7 rounded-full border-2 border-background shadow-sm"
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
             <div className="flex items-center gap-1.5 text-sm text-foreground/70">
               <span className="flex">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -149,6 +140,8 @@ function Hero() {
           </div>
         </div>
 
+        <LogoMarquee />
+
         <div className="mx-auto mt-16 max-w-6xl">
           <div className="rounded-2xl border border-border/60 bg-card/40 p-1.5 shadow-2xl backdrop-blur-sm">
             <ProductMock />
@@ -156,6 +149,45 @@ function Hero() {
         </div>
       </div>
     </section>
+  );
+}
+
+function LogoMarquee() {
+  const logos = [
+    { src: "/easymakan_logo.png", alt: "Easymakan" },
+    { src: "/packhill_logo.jfif", alt: "Packhill" },
+    { src: "/nawjanlogo.png", alt: "Nawjan" },
+    { src: "/aponjon_logo.png", alt: "Aponjon" },
+    { src: "/easydecor_logo.png", alt: "Easydecor" },
+  ];
+  // One "half" repeats the logos enough times to overflow the container width,
+  // then the half is duplicated so the -50% translate loops with no gap or jump.
+  const half = Array.from({ length: 4 }).flatMap(() => logos);
+  const track = [...half, ...half];
+
+  return (
+    <div
+      className="group relative mx-auto mt-10 w-full max-w-5xl overflow-hidden rounded-2xl bg-white sm:mt-14"
+      style={{
+        WebkitMaskImage:
+          "linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
+        maskImage:
+          "linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
+      }}
+      aria-label="Trusted companies"
+    >
+      <div className="flex w-max animate-marquee items-center gap-8 py-4 sm:gap-12 lg:gap-16">
+        {track.map((logo, i) => (
+          <img
+            key={i}
+            src={logo.src}
+            alt={logo.alt}
+            className="h-8 w-auto shrink-0 object-contain grayscale transition-all hover:grayscale-0 sm:h-10 lg:h-12"
+            loading="lazy"
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 

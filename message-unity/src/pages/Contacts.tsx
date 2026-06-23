@@ -555,7 +555,7 @@ export default function Contacts() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-elegant">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elegant">
         {/* Mobile */}
         <ul className="divide-y divide-border md:hidden">
           {filtered.map((l) => {
@@ -607,7 +607,7 @@ export default function Contacts() {
         </ul>
 
         {/* Desktop */}
-        <table className="hidden w-full text-sm md:table">
+        <table className="hidden w-full min-w-[860px] text-sm md:table">
           <thead className="border-b border-border bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-4 py-3 text-left font-semibold">Name</th>

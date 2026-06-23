@@ -18,6 +18,7 @@ const assignmentsRouter   = require("./routes/assignments");
 const userSessionsRouter  = require("./routes/userSessions");
 const statsRouter         = require("./routes/stats");
 const contactStatusRouter = require("./routes/contactStatus");
+const demoRouter          = require("./routes/demo");
 const { seedTenants }     = require("./config/seedTenants");
 const { seedAdmins }      = require("./controllers/profileController");
 
@@ -48,6 +49,7 @@ app.use("/assignments",   assignmentsRouter);
 app.use("/user-sessions", userSessionsRouter);
 app.use("/stats",         statsRouter);
 app.use("/contact-status", contactStatusRouter);
+app.use("/demo-request",   demoRouter);
 
 // 404
 app.use((req, res) => res.status(404).json({ error: `Route ${req.method} ${req.url} not found` }));
