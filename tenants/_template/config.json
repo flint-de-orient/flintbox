@@ -1,0 +1,25 @@
+{
+  "tenant_slug": "<slug>",
+  "tenant_id": "<mongodb-objectid>",
+  "display_name": "<Full Company Name>",
+  "domain": "<subdomain>.flintdeorient.in",
+  "active": false,
+  "contact": {
+    "phone": [""],
+    "email": "",
+    "address": ""
+  },
+  "whatsapp": {
+    "business_phone_number_id": "",
+    "waba_id": "",
+    "display_phone": ""
+  },
+  "n8n": {
+    "container_name": "n8n-<slug>-n8n-<slug>-1",
+    "webhook_path": "/webhook/wp"
+  },
+  "branding": {
+    "primary_color": "#000000",
+    "logo_url": ""
+  }
+}

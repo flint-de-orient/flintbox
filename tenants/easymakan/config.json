@@ -1,0 +1,36 @@
+{
+  "tenant_slug": "easymakan",
+  "tenant_id": "<paste from MongoDB tenants collection>",
+  "display_name": "Easymakan Dev Corp",
+  "domain": "<easymakan subdomain if any>",
+  "active": true,
+  "contact": {
+    "phone": ["+918731807899", "+918777654651"],
+    "email": "easymakandev@gmail.com",
+    "address": "Unit 320, PS Abacus, Action Area IIE, Newtown, Kolkata - 700161"
+  },
+  "whatsapp": {
+    "business_phone_number_id": "<paste from Meta>",
+    "waba_id": "<paste from Meta>",
+    "display_phone": "<your WA business number>"
+  },
+  "n8n": {
+    "container_name": "<fill in>",
+    "webhook_path": "/webhook/wp"
+  },
+  "branding": {
+    "primary_color": "#000000",
+    "logo_url": "<cloudinary or hosted URL>"
+  },
+  "projects": [
+    "4th Avenue",
+    "Aponjon Housing",
+    "Green Vista"
+  ],
+  "data_sheets": [
+    "Project_Details",
+    "Fourth_Avenue_Details",
+    "Aponjon_Details",
+    "Green_Vista_Details"
+  ]
+}

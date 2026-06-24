@@ -1,0 +1,25 @@
+{
+  "tenant_slug": "nawjan",
+  "tenant_id": "<paste from MongoDB tenants collection>",
+  "display_name": "Nawjan Institute of Nursing",
+  "domain": "<nawjan subdomain if any>",
+  "active": true,
+  "contact": {
+    "phone": ["9883632104", "9830452014"],
+    "email": "nawjaninstituteofnursing02@gmail.com",
+    "address": "<full address>"
+  },
+  "whatsapp": {
+    "business_phone_number_id": "<paste from Meta>",
+    "waba_id": "<paste from Meta>",
+    "display_phone": "<your WA business number>"
+  },
+  "n8n": {
+    "container_name": "n8n-nawjan-n8n-nawjan-1",
+    "webhook_path": "/webhook/wp"
+  },
+  "branding": {
+    "primary_color": "#000000",
+    "logo_url": "<cloudinary or hosted URL>"
+  }
+}
