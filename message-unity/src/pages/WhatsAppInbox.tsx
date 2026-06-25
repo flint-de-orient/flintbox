@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Search, Send, X, Check, Paperclip, Image, FileText, Download, ExternalLink } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useSearchParams } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { Input } from "@/components/ui/input";
-import { formatRelative, formatTime } from "@/lib/time";
+import { formatRelative, formatTime, formatDateDivider, isSameDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -490,7 +490,21 @@ export default function WhatsAppInbox() {
               ) : (
                 <div className="flex flex-col gap-1">
                   {messages.length === 0 && <p className="text-center text-sm text-gray-500">No messages yet.</p>}
-                  {messages.map((m, i) => <MessageBubble key={i} msg={m} />)}
+                  {messages.map((m, i) => {
+                    const showDivider = i === 0 || !isSameDay(messages[i - 1].timestamp, m.timestamp);
+                    return (
+                      <Fragment key={i}>
+                        {showDivider && (
+                          <div className="my-2 flex justify-center">
+                            <span className="rounded-md bg-white/90 px-3 py-1 text-xs font-medium text-gray-500 shadow-sm">
+                              {formatDateDivider(m.timestamp)}
+                            </span>
+                          </div>
+                        )}
+                        <MessageBubble msg={m} />
+                      </Fragment>
+                    );
+                  })}
                   <div ref={bottomRef} />
                 </div>
               )}

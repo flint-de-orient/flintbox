@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Search, Send, X, Mail } from "lucide-react";
 import DOMPurify from "dompurify";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { formatRelative, formatTime } from "@/lib/time";
+import { formatRelative, formatTime, formatDateDivider, isSameDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
@@ -250,7 +250,15 @@ export default function EmailInbox() {
                     <p className="text-center text-sm text-muted-foreground">No messages yet.</p>
                   )}
                   {messages.map((m, i) => (
-                    <div key={i} className="flex animate-fade-in flex-col">
+                    <Fragment key={i}>
+                    {(i === 0 || !isSameDay(messages[i - 1].timestamp, m.timestamp)) && (
+                      <div className="my-1 flex justify-center">
+                        <span className="rounded-md bg-muted px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
+                          {formatDateDivider(m.timestamp)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex animate-fade-in flex-col">
                       {m.type === "email" ? (
                         // AI → right aligned email card
                         <div className="flex justify-end">
@@ -280,6 +288,7 @@ export default function EmailInbox() {
                         </div>
                       )}
                     </div>
+                    </Fragment>
                   ))}
                 </div>
               )}

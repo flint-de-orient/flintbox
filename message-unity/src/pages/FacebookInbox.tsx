@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, Send, Smile, MoreHorizontal, PenSquare, X, Tag, UserPlus } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
-import { formatRelative, formatTime } from "@/lib/time";
+import { formatRelative, formatTime, formatDateDivider, isSameDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { io } from "socket.io-client";
@@ -327,6 +327,13 @@ export default function FacebookInbox() {
                     )}
                     {grouped.map((group, gi) => (
                       <div key={gi} className="flex flex-col gap-1">
+                        {(gi === 0 || !isSameDay(grouped[gi - 1].timestamp, group.timestamp)) && (
+                          <div className="my-2 flex justify-center">
+                            <span className="rounded-md bg-muted px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
+                              {formatDateDivider(group.timestamp)}
+                            </span>
+                          </div>
+                        )}
                         <div className="my-3 flex items-center justify-center">
                           <span className="text-[11px] font-medium text-muted-foreground">{formatTime(group.timestamp)}</span>
                         </div>
