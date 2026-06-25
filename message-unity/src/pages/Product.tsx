@@ -4,12 +4,12 @@ import { ProductMock } from "@/components/site/ProductMock";
 import { ArrowRight, Inbox, Bot, Users, Tag, Calendar, FileText } from "lucide-react";
 
 const blocks = [
-  { icon: Inbox, eyebrow: "Inbox", title: "A single thread for every customer.", body: "WhatsApp, Instagram, Facebook, Email — all stitched into one conversation history with full context." },
-  { icon: Bot, eyebrow: "AI replies", title: "Suggestions that sound like your team.", body: "Trained on your past wins. Approve, edit or send with one click. Never start from a blank cursor again." },
-  { icon: Users, eyebrow: "Collaboration", title: "Shared notes, mentions, assignments.", body: "Loop in a teammate without leaving the conversation. Round-robin, skill-based or manual routing." },
-  { icon: Tag, eyebrow: "Pipeline", title: "Tags and stages that move with the lead.", body: "Custom tags, status badges and lifecycle stages flow into your CRM and reporting." },
-  { icon: Calendar, eyebrow: "Scheduling", title: "Book site visits without the back-and-forth.", body: "Public booking page slots straight into your reps' calendars and feeds the pipeline view." },
-  { icon: FileText, eyebrow: "Records", title: "Every contact, every conversation, exportable.", body: "Centralized contacts directory with channel-aware filters and one-click CSV export." },
+  { icon: Inbox, eyebrow: "Inbox", title: "A single thread for every customer.", body: "WhatsApp, Instagram, Facebook, Email — all stitched into one conversation history with full context.", img: "/1.png" },
+  { icon: Bot, eyebrow: "AI replies", title: "Suggestions that sound like your team.", body: "Trained on your past wins. Approve, edit or send with one click. Never start from a blank cursor again.", img: "/2.png" },
+  { icon: Users, eyebrow: "Collaboration", title: "Shared notes, mentions, assignments.", body: "Loop in a teammate without leaving the conversation. Round-robin, skill-based or manual routing.", img: "/3.png" },
+  { icon: Tag, eyebrow: "Pipeline", title: "Tags and stages that move with the lead.", body: "Custom tags, status badges and lifecycle stages flow into your CRM and reporting.", img: "/4.png" },
+  { icon: Calendar, eyebrow: "Scheduling", title: "Book site visits without the back-and-forth.", body: "Public booking page slots straight into your reps' calendars and feeds the pipeline view.", img: "/5.png" },
+  { icon: FileText, eyebrow: "Records", title: "Every contact, every conversation, exportable.", body: "Centralized contacts directory with channel-aware filters and one-click CSV export.", img: "/6.png" },
 ];
 
 export default function ProductPage() {
@@ -45,11 +45,15 @@ export default function ProductPage() {
                 <h2 className="mt-4 text-3xl font-bold tracking-tight md:text-4xl">{b.title}</h2>
                 <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{b.body}</p>
               </div>
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted/30 shadow-sm">
-                <div className="absolute inset-0 grid-pattern opacity-50" />
-                <div className="absolute inset-6 rounded-xl border border-border bg-card shadow-md" />
-                <div className="absolute inset-10 rounded-lg bg-primary/10 ring-1 ring-primary/20" />
-              </div>
+              {b.img ? (
+                <img src={b.img} alt={b.title} className="w-full rounded-lg shadow-sm" />
+              ) : (
+                <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-muted/30 shadow-sm">
+                  <div className="absolute inset-0 grid-pattern opacity-50" />
+                  <div className="absolute inset-6 rounded-xl border border-border bg-card shadow-md" />
+                  <div className="absolute inset-10 rounded-lg bg-primary/10 ring-1 ring-primary/20" />
+                </div>
+              )}
             </div>
           ))}
         </div>

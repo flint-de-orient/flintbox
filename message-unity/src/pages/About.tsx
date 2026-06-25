@@ -8,10 +8,10 @@ const values = [
 ];
 
 const team = [
-  { n: "Alex Chen", r: "Co-founder & CEO", c: "#062127" },
-  { n: "Mira Patel", r: "Co-founder & CTO", c: "#10B981" },
-  { n: "Jonas Berg", r: "Head of Design", c: "#3B82F6" },
-  { n: "Sara Okafor", r: "Head of Customer", c: "#4d8a9b" },
+  { n: "Sabir Ali Mollah", r: "Co-founder & CEO", c: "#062127", img: "/7.jpeg" },
+  { n: "MD Salman Shah", r: "Co-founder & CTO", c: "#10B981", img: "/8.jpeg" },
+  { n: "Sayantan Dhara", r: "Head of Design", c: "#3B82F6", img: "/9.jpeg" },
+  { n: "Sandip Mandal", r: "Head of Customer", c: "#4d8a9b", img: "/10.jpeg" },
 ];
 
 export default function AboutPage() {
@@ -58,9 +58,13 @@ export default function AboutPage() {
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {team.map((p) => (
               <div key={p.n} className="rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
-                <span className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full text-lg font-semibold text-white" style={{ backgroundColor: p.c }}>
-                  {p.n.split(" ").map((x) => x[0]).join("")}
-                </span>
+                {p.img ? (
+                  <img src={p.img} alt={p.n} className="mx-auto h-28 w-28 rounded-full object-cover object-top" />
+                ) : (
+                  <span className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full text-lg font-semibold text-white" style={{ backgroundColor: p.c }}>
+                    {p.n.split(" ").map((x) => x[0]).join("")}
+                  </span>
+                )}
                 <h3 className="mt-4 text-base font-bold">{p.n}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">{p.r}</p>
               </div>

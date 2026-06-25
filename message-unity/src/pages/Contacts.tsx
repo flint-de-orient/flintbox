@@ -607,15 +607,15 @@ export default function Contacts() {
         </ul>
 
         {/* Desktop */}
-        <table className="hidden w-full min-w-[860px] text-sm md:table">
+        <table className="hidden w-full min-w-[720px] text-sm md:table">
           <thead className="border-b border-border bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
-              <th className="px-4 py-3 text-left font-semibold">Name</th>
-              <th className="px-4 py-3 text-left font-semibold">Follow up</th>
-              <th className="px-4 py-3 text-left font-semibold">Status</th>
-              <th className="px-4 py-3 text-left font-semibold">Tags</th>
-              <th className="px-4 py-3 text-left font-semibold">Assigned</th>
-              <th className="px-4 py-3 text-left font-semibold">Last activity</th>
+              <th className="px-3 py-3 text-left font-semibold">Name</th>
+              <th className="px-3 py-3 text-left font-semibold">Follow up</th>
+              <th className="px-3 py-3 text-left font-semibold">Status</th>
+              <th className="px-3 py-3 text-left font-semibold">Tags</th>
+              <th className="px-3 py-3 text-left font-semibold">Assigned</th>
+              <th className="px-3 py-3 text-left font-semibold">Last activity</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -623,7 +623,7 @@ export default function Contacts() {
               const fu = followUp[l.id] ?? { status: "not_contacted", notes: [] };
               return (
                 <tr key={l.id} className="align-top transition-colors hover:bg-accent/30">
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       <Avatar name={l.name} color={l.avatarColor} size={36} />
                       <div>
@@ -632,8 +632,8 @@ export default function Contacts() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex w-44 flex-col gap-1.5">
+                  <td className="px-3 py-3">
+                    <div className="flex w-36 flex-col gap-1.5">
                       <select
                         value={fu.status}
                         onChange={(e) => onSelectStatus(l, e.target.value)}
@@ -655,10 +655,10 @@ export default function Contacts() {
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <Badge variant="secondary" className="capitalize">{l.status}</Badge>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <div className="flex flex-wrap gap-1">
                       {l.tags.map((t) => (
                         <Badge key={t} variant="outline" className={cn("whitespace-nowrap text-[11px] font-medium", leadBadgeClass(t))}>{t}</Badge>
@@ -666,7 +666,7 @@ export default function Contacts() {
                       {l.tags.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-xs">
+                  <td className="px-3 py-3 text-xs">
                     {isAdmin ? (
                       <select
                         value={assignments[l.id] ?? ""}
@@ -682,9 +682,9 @@ export default function Contacts() {
                       <span>{assignedNames[l.id] ?? <span className="text-muted-foreground">—</span>}</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                  <td className="px-3 py-3 text-xs text-muted-foreground">
                     <div className="flex items-center justify-between gap-2">
-                      <span>{formatRelative(l.lastMessageAt)}</span>
+                      <span className="whitespace-nowrap">{formatRelative(l.lastMessageAt)}</span>
                       <button
                         onClick={() => openConversation(l)}
                         title="Open conversation"
