@@ -1,5 +1,5 @@
 const express = require("express");
-const UnitStatus = require("../models/UnitStatus");
+const { allModels } = require("../models/projectUnits");
 const requireAuthTenant = require("../middleware/tenant");
 
 const router = express.Router();
@@ -19,24 +19,28 @@ const NUMERIC = new Set([
   "price_without_parking", "car_parking", "govt_deposit", "extra_charges",
 ]);
 
-// GET /unit-status  → the full unit inventory for the logged-in tenant.
-// Auto-scoped to the tenant by the Mongoose tenant plugin (via requireAuthTenant).
-// Seeded from the project detail sheets by scripts/seedEasymakanUnits.js.
+const sortUnits = (a, b) =>
+  (a.project || "").localeCompare(b.project || "") ||
+  (a.block || "").localeCompare(b.block || "") ||
+  (a.floor ?? 0) - (b.floor ?? 0) ||
+  (a.unit || "").localeCompare(b.unit || "");
+
+// GET /unit-status  → the full inventory for this tenant, merged across the
+// per-project collections (4th_avenue, aponjon, green_vista).
 router.get("/", requireAuthTenant, async (req, res) => {
   try {
-    const units = await UnitStatus.find({})
-      .select("-tenant_id -__v")
-      .sort({ project: 1, block: 1, floor: 1, unit: 1 })
-      .lean();
-    return res.json(units);
+    const perProject = await Promise.all(
+      allModels().map((M) => M.find({}).select("-tenant_id -__v").lean())
+    );
+    return res.json(perProject.flat().sort(sortUnits));
   } catch (err) {
     console.error("[GET /unit-status] ERROR:", err.message);
     return res.status(500).json({ error: "Failed to load units" });
   }
 });
 
-// PATCH /unit-status/:id  → update any editable field(s) of one unit.
-// Body: a partial unit, e.g. { carpet: "790" } or { block: "B", unit: "BL-B 1-01" }.
+// PATCH /unit-status/:id  → update editable field(s) of one unit. The unit may
+// live in any of the per-project collections, so we try each until we hit it.
 router.patch("/:id", requireAuthTenant, async (req, res) => {
   const body = req.body || {};
   const updates = {};
@@ -62,18 +66,18 @@ router.patch("/:id", requireAuthTenant, async (req, res) => {
   }
 
   try {
-    // The tenant plugin adds tenant_id to the filter, so a unit from another
-    // tenant can never be reached by id.
-    const doc = await UnitStatus.findOneAndUpdate(
-      { _id: req.params.id },
-      { $set: updates },
-      { new: true, runValidators: true }
-    )
-      .select("-tenant_id -__v")
-      .lean();
-
-    if (!doc) return res.status(404).json({ error: "Unit not found" });
-    return res.json({ success: true, data: doc });
+    for (const M of allModels()) {
+      // The tenant plugin scopes each query, so cross-tenant ids can't be reached.
+      const doc = await M.findOneAndUpdate(
+        { _id: req.params.id },
+        { $set: updates },
+        { new: true, runValidators: true }
+      )
+        .select("-tenant_id -__v")
+        .lean();
+      if (doc) return res.json({ success: true, data: doc });
+    }
+    return res.status(404).json({ error: "Unit not found" });
   } catch (err) {
     if (err.code === 11000) {
       return res.status(409).json({ error: "Another unit already uses that block + unit" });

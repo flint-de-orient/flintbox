@@ -1,10 +1,9 @@
 const mongoose = require("mongoose");
 const tenantPlugin = require("../config/tenantPlugin");
 
-// Full real-estate unit inventory (flats + plots), per tenant.
-// Seeded from the project detail sheets; `sold` is toggled by the tenant admin
-// from the Listings page. One document per unit.
-const unitStatusSchema = new mongoose.Schema(
+// Shared schema for a real-estate unit (flat or plot). Used to build one model
+// per project collection (4th_avenue, aponjon, green_vista) — see projectUnits.js.
+const unitSchema = new mongoose.Schema(
   {
     tenant_id:    { type: mongoose.Schema.Types.ObjectId, ref: "Tenant", required: true, index: true },
     tenant_slug:  { type: String, default: "", index: true },
@@ -50,9 +49,9 @@ const unitStatusSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// One document per unit within a tenant.
-unitStatusSchema.index({ tenant_id: 1, project: 1, block: 1, unit: 1 }, { unique: true });
+// One document per unit within a tenant (per collection).
+unitSchema.index({ tenant_id: 1, block: 1, unit: 1 }, { unique: true });
 
-unitStatusSchema.plugin(tenantPlugin);
+unitSchema.plugin(tenantPlugin);
 
-module.exports = mongoose.models.UnitStatus || mongoose.model("UnitStatus", unitStatusSchema, "unit_status");
+module.exports = unitSchema;
