@@ -29,6 +29,13 @@ function formatDate(dateStr?: string) {
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+function formatDateTime(dateStr?: string) {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 // One field in the expanded "full details" panel — shows the complete value, wrapping.
 function Field({ label, value }: { label: string; value?: string }) {
   return (
@@ -138,7 +145,7 @@ export default function ScheduleLeads() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {["#", "Name", "Mobile", "Project", "Date", "Time"].map((h) => (
+                  {["#", "Name", "Mobile", "Project", "Date", "Time", "Booked On"].map((h) => (
                     <th key={h} className="px-4 py-3 font-semibold">{h}</th>
                   ))}
                 </tr>
@@ -152,6 +159,7 @@ export default function ScheduleLeads() {
                     <td className="px-4 py-3 font-medium text-emerald-600 dark:text-emerald-400">{lead.project || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_date || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_time || "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatDateTime(lead.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -275,6 +283,7 @@ export default function ScheduleLeads() {
                 <Field label="Project" value={selected.project} />
                 <Field label="Visit Date" value={selected.visit_date} />
                 <Field label="Visit Time" value={selected.visit_time} />
+                <div className="col-span-2"><Field label="Booked On" value={formatDateTime(selected.createdAt)} /></div>
               </>
               ) : (
               <>

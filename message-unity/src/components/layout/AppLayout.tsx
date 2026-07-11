@@ -144,7 +144,11 @@ export default function AppLayout() {
               style={({ isActive }) => isActive ? { backgroundColor: "#10B981" } : {}}
             >
               <item.icon className="h-4 w-4" />
-              {item.to === "/schedule-leads" && tenantSlug === "easymakan" ? "Schedule Booking" : item.label}
+              {item.to === "/schedule-leads" && tenantSlug === "easymakan"
+                ? "Schedule Booking"
+                : item.to === "/leads" && tenantSlug === "easymakan"
+                ? "Listings"
+                : item.label}
             </NavLink>
           ))}
 

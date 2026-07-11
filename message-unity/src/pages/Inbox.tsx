@@ -37,6 +37,23 @@ export default function Inbox() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
+  const userRole = localStorage.getItem("userRole") ?? "Admin";
+  const userId   = localStorage.getItem("userId") ?? "";
+  const isAdmin  = userRole === "Admin";
+  // Employees only see conversations assigned to them. null = not loaded yet.
+  const [assignedIds, setAssignedIds] = useState<Set<string> | null>(null);
+
+  // Load this employee's assignments (admins see everything, so skip).
+  useEffect(() => {
+    if (isAdmin || !userId) { setAssignedIds(null); return; }
+    fetch(`${API}/assignments/employee/${userId}`)
+      .then((r) => r.json())
+      .then((data: { contactId: string }[]) => {
+        setAssignedIds(new Set(Array.isArray(data) ? data.map((a) => a.contactId) : []));
+      })
+      .catch(() => setAssignedIds(new Set()));
+  }, [isAdmin, userId]);
+
   // Pull real conversations from every channel (all tenant-scoped on the backend).
   useEffect(() => {
     Promise.allSettled([
@@ -78,6 +95,11 @@ export default function Inbox() {
 
   const filtered = useMemo(() => {
     let list = items;
+    // Employees: restrict to their assigned conversations (empty until loaded).
+    if (!isAdmin) {
+      const ids = assignedIds ?? new Set<string>();
+      list = list.filter((l) => ids.has(l.id));
+    }
     if (channel) list = list.filter((l) => l.channel === channel);
     if (query.trim()) {
       const q = query.toLowerCase();
@@ -89,7 +111,7 @@ export default function Inbox() {
       );
     }
     return [...list].sort((a, b) => +new Date(b.lastMessageAt) - +new Date(a.lastMessageAt));
-  }, [items, channel, query]);
+  }, [items, channel, query, isAdmin, assignedIds]);
 
   // Open a conversation in its channel's dedicated inbox (real messaging lives there).
   const open = (l: UItem) => {

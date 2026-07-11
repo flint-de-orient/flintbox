@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { Input } from "@/components/ui/input";
 import { formatRelative, formatTime, formatDateDivider, isSameDay } from "@/lib/time";
+import { ContactFollowUp } from "@/components/ContactFollowUp";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -479,6 +480,7 @@ export default function WhatsAppInbox() {
                 <p className="truncate text-sm font-semibold text-foreground">{active.name || active.number}</p>
                 <p className="truncate text-xs text-muted-foreground">{active.number}</p>
               </div>
+              <ContactFollowUp channel="whatsapp" contactId={active.number} />
             </div>
 
             <div

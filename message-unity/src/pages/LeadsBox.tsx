@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Check, Pencil, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const API = "/api-backend";
 
@@ -74,11 +76,461 @@ const channels: ChannelCard[] = [
   },
 ];
 
+// ── Easymakan Listings ──
+// The full unit inventory (flats + plots) lives in MongoDB (`unit_status`),
+// seeded from the project detail sheets. Nothing is hardcoded here.
+interface Unit {
+  _id: string;
+  project: string;        // slug: "aponjon" | "4th-avenue" | "green-vista"
+  project_name: string;
+  block: string;          // "A".."F", or "—" for a single tower
+  floor: number | null;
+  unit: string;
+  type: string;           // "2BHK" | "3BHK" | "Commercial" | "Comm./Resid."
+  sold: boolean;
+  carpet?: string;
+  covered?: string;
+  super_builtup?: string;
+  plot_area_decimal?: number | null;
+  plot_area_sqft?: string;
+  facing?: string;
+  price?: string;
+  base_price?: number | null;
+  amenities?: string;
+}
+
+const SINGLE_TOWER = "—";
+const uniq = (arr: string[]) => Array.from(new Set(arr.filter(Boolean)));
+// The Floor column already shows the floor, so drop the "(Floor N)" suffix from the label.
+const shortUnit = (unit: string) => unit.replace(/\s*\(Floor\s*\d+\)$/i, "");
+
+// Fields a row's pencil-edit form exposes, in table order.
+type DraftKey =
+  | "project_name" | "block" | "floor" | "unit" | "type"
+  | "carpet" | "super_builtup" | "plot_area_decimal" | "facing" | "price";
+
+const str = (v: string | number | null | undefined) =>
+  v === null || v === undefined ? "" : String(v);
+const show = (v: string | number | null | undefined, suffix = "") =>
+  v === null || v === undefined || v === "" ? "—" : `${v}${suffix}`;
+
+function EasymakanLeadsBox() {
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [project, setProject] = useState("all");
+  const [block, setBlock] = useState("all");
+  const [unitType, setUnitType] = useState("all");
+  const [confirmUnit, setConfirmUnit] = useState<Unit | null>(null);
+
+  // Row-edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Record<DraftKey, string>>({} as Record<DraftKey, string>);
+  const [confirmSave, setConfirmSave] = useState(false);
+
+  // Load the inventory from the database.
+  useEffect(() => {
+    fetch(`${API}/unit-status`)
+      .then((r) => r.json())
+      .then((data: Unit[]) => setUnits(Array.isArray(data) ? data : []))
+      .catch(() => toast.error("Couldn't load listings"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Dropdown options are derived from the data itself.
+  const projects = useMemo(() => {
+    const map = new Map<string, string>();
+    units.forEach((u) => map.set(u.project, u.project_name || u.project));
+    return [...map].map(([slug, name]) => ({ slug, name }));
+  }, [units]);
+
+  const scoped = useMemo(
+    () => (project === "all" ? units : units.filter((u) => u.project === project)),
+    [units, project]
+  );
+  const blockOptions = useMemo(
+    () => uniq(scoped.map((u) => u.block)).filter((b) => b !== SINGLE_TOWER).sort(),
+    [scoped]
+  );
+  const typeOptions = useMemo(() => uniq(scoped.map((u) => u.type)).sort(), [scoped]);
+
+  const onProjectChange = (value: string) => {
+    setProject(value);
+    setBlock("all");
+    setUnitType("all");
+  };
+
+  const rows = useMemo(
+    () =>
+      scoped.filter(
+        (u) => (block === "all" || u.block === block) && (unitType === "all" || u.type === unitType)
+      ),
+    [scoped, block, unitType]
+  );
+
+  const soldCount = rows.filter((r) => r.sold).length;
+
+  // Persist any field change for one unit (optimistic, reverts on failure).
+  const patchUnit = (id: string, updates: Partial<Unit>) => {
+    const snapshot = units;
+    setUnits((prev) => prev.map((x) => (x._id === id ? { ...x, ...updates } : x)));
+
+    fetch(`${API}/unit-status/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    })
+      .then(async (r) => {
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(body.error || "Update failed");
+        return body;
+      })
+      .then((body) => {
+        // Adopt the server's normalised document (numbers coerced, etc.).
+        if (body?.data) setUnits((prev) => prev.map((x) => (x._id === id ? { ...x, ...body.data } : x)));
+      })
+      .catch((err: Error) => {
+        toast.error(err.message || "Couldn't save change");
+        setUnits(snapshot);
+      });
+  };
+
+  const toggleSold = (u: Unit) => patchUnit(u._id, { sold: !u.sold });
+
+  // ── Row editing (pencil → edit → Save → confirm) ──
+  const startEdit = (r: Unit) => {
+    setEditingId(r._id);
+    setDraft({
+      project_name: str(r.project_name),
+      block: str(r.block),
+      floor: str(r.floor),
+      unit: str(r.unit),
+      type: str(r.type),
+      carpet: str(r.carpet),
+      super_builtup: str(r.super_builtup),
+      plot_area_decimal: str(r.plot_area_decimal),
+      facing: str(r.facing),
+      price: str(r.price),
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraft({} as Record<DraftKey, string>);
+    setConfirmSave(false);
+  };
+
+  const applyEdit = () => {
+    if (!editingId) return;
+    const n = (v: string) => (v.trim() === "" ? null : Number(v));
+    patchUnit(editingId, {
+      project_name: draft.project_name.trim(),
+      block: draft.block.trim(),
+      floor: n(draft.floor),
+      unit: draft.unit.trim(),
+      type: draft.type.trim(),
+      carpet: draft.carpet.trim(),
+      super_builtup: draft.super_builtup.trim(),
+      plot_area_decimal: n(draft.plot_area_decimal),
+      facing: draft.facing.trim(),
+      price: draft.price.trim(),
+    });
+    cancelEdit();
+  };
+
+  const editingRow = units.find((u) => u._id === editingId) ?? null;
+
+  // A labelled field inside the edit modal.
+  // NOTE: this is an inline render function (not a nested component). Defining a
+  // component inside render would remount the <input> on every keystroke and drop
+  // focus — the classic "have to click after each letter" bug.
+  const field = (label: string, k: DraftKey, numeric = false) => (
+    <div key={k}>
+      <label className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</label>
+      <input
+        type={numeric ? "number" : "text"}
+        value={draft[k] ?? ""}
+        onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))}
+        onKeyDown={(e) => { if (e.key === "Enter") setConfirmSave(true); }}
+        className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring"
+      />
+    </div>
+  );
+
+  const selectClass =
+    "h-11 w-full rounded-lg border border-border bg-background px-3.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Listings</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Filter listings by project, block and unit type. Use the pencil icon to edit a row.
+          </p>
+        </header>
+
+        {/* 3 dependent dropdowns in one row */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Project</label>
+            <select value={project} onChange={(e) => onProjectChange(e.target.value)} className={selectClass}>
+              <option value="all">All</option>
+              {projects.map((p) => (
+                <option key={p.slug} value={p.slug}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Block</label>
+            <select
+              value={block}
+              onChange={(e) => setBlock(e.target.value)}
+              disabled={blockOptions.length === 0}
+              className={selectClass}
+            >
+              <option value="all">All</option>
+              {blockOptions.map((b) => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Unit type</label>
+            <select value={unitType} onChange={(e) => setUnitType(e.target.value)} className={selectClass}>
+              <option value="all">All</option>
+              {typeOptions.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Results table */}
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            {loading ? "Loading listings…" : (
+              <>
+                {rows.length} {rows.length === 1 ? "unit" : "units"} match your selection
+                {" · "}
+                <span className="font-medium text-red-600">{soldCount} sold</span>
+                {" · "}
+                <span className="font-medium text-emerald-600">{rows.length - soldCount} available</span>
+              </>
+            )}
+          </p>
+          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
+            <table className="w-full table-auto text-xs">
+              <thead className="border-b border-border bg-secondary/50 text-[10px] uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="w-10 px-2 py-2.5 text-left font-semibold"><span className="sr-only">Edit</span></th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Project</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Block</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Floor</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Unit</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Type</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Carpet</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Built-up</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Plot area</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Facing</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Price</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((r) => (
+                  <tr
+                    key={r._id}
+                    className={cn("transition-colors hover:bg-accent/30", r.sold && "bg-red-50/60 dark:bg-red-950/20")}
+                  >
+                    {/* Edit (opens modal) */}
+                    <td className="px-2 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(r)}
+                        title="Edit this row"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+
+                    <td className="px-2 py-2.5 font-medium leading-tight">{r.project_name}</td>
+                    <td className="px-2 py-2.5">{r.block}</td>
+                    <td className="px-2 py-2.5 text-muted-foreground">{show(r.floor)}</td>
+                    <td className="whitespace-nowrap px-2 py-2.5">{shortUnit(r.unit)}</td>
+                    <td className="px-2 py-2.5 leading-tight">{r.type}</td>
+                    <td className="px-2 py-2.5 text-muted-foreground">{show(r.carpet)}</td>
+                    <td className="px-2 py-2.5 text-muted-foreground">{show(r.super_builtup)}</td>
+                    <td className="whitespace-nowrap px-2 py-2.5 text-muted-foreground">{show(r.plot_area_decimal, " dec")}</td>
+                    <td className="px-2 py-2.5 leading-tight text-muted-foreground">{show(r.facing)}</td>
+                    <td className="whitespace-nowrap px-2 py-2.5 text-muted-foreground">{show(r.price)}</td>
+                    <td className="px-2 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmUnit(r)}
+                        title="Click to change status"
+                        className={cn(
+                          "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors",
+                          r.sold
+                            ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400"
+                        )}
+                      >
+                        <span className={cn("inline-block h-1.5 w-1.5 rounded-full", r.sold ? "bg-red-500" : "bg-emerald-500")} />
+                        {r.sold ? "Sold" : "Available"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {!loading && rows.length === 0 && (
+                  <tr>
+                    <td colSpan={12} className="px-3 py-12 text-center text-sm text-muted-foreground">
+                      No units match the selected filters.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Edit row modal */}
+      {editingRow && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm" onClick={cancelEdit} />
+          <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-3">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold tracking-tight">Edit listing</h3>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {editingRow.project_name}
+                  {editingRow.block !== SINGLE_TOWER && ` · Block ${editingRow.block}`}
+                  {` · ${shortUnit(editingRow.unit)}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={cancelEdit}
+                aria-label="Close"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-5 py-4 sm:grid-cols-3">
+              {field("Project name", "project_name")}
+              {field("Block", "block")}
+              {field("Floor", "floor", true)}
+              {field("Unit", "unit")}
+              {field("Type", "type")}
+              {field("Facing", "facing")}
+              {field("Carpet (sq.ft)", "carpet")}
+              {field("Super built-up", "super_builtup")}
+              {field("Plot area (dec)", "plot_area_decimal", true)}
+              {field("Price", "price")}
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+              <button
+                type="button"
+                onClick={cancelEdit}
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-5 text-sm font-medium transition-colors hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmSave(true)}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-transform hover:-translate-y-0.5"
+              >
+                <Check className="h-4 w-4" /> Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm row save */}
+      {confirmSave && editingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm" onClick={() => setConfirmSave(false)} />
+          <div className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-lg">
+            <h3 className="text-lg font-bold tracking-tight">Are you sure to change this data?</h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {editingRow.project_name}
+              {editingRow.block !== SINGLE_TOWER && ` · Block ${editingRow.block}`}
+              {` · ${shortUnit(editingRow.unit)}`}
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmSave(false)}
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-5 text-sm font-medium transition-colors hover:bg-muted"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={applyEdit}
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-transform hover:-translate-y-0.5"
+              >
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm status change */}
+      {confirmUnit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm" onClick={() => setConfirmUnit(null)} />
+          <div className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-lg">
+            <h3 className="text-lg font-bold tracking-tight">
+              {confirmUnit.sold ? "Are you sure to change to Available?" : "Are you sure to change to SOLD?"}
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {confirmUnit.project_name}
+              {confirmUnit.block !== SINGLE_TOWER && ` · Block ${confirmUnit.block}`}
+              {` · ${confirmUnit.unit}`}
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmUnit(null)}
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-5 text-sm font-medium transition-colors hover:bg-muted"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => { toggleSold(confirmUnit); setConfirmUnit(null); }}
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-transform hover:-translate-y-0.5"
+              >
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function LeadsBox() {
   const navigate = useNavigate();
   const [counts, setCounts] = useState<Record<string, number>>({});
 
+  const tenantSlug = localStorage.getItem("tenantSlug") ?? "nawjan";
+  const isEasymakan = tenantSlug === "easymakan";
+
   useEffect(() => {
+    if (isEasymakan) return;
     channels.forEach((ch) => {
       if (!ch.apiUrl) return;
       fetch(ch.apiUrl)
@@ -90,7 +542,9 @@ export default function LeadsBox() {
         })
         .catch(() => {});
     });
-  }, []);
+  }, [isEasymakan]);
+
+  if (isEasymakan) return <EasymakanLeadsBox />;
 
   return (
     <div className="h-full overflow-y-auto">
@@ -127,7 +581,7 @@ export default function LeadsBox() {
 
               {/* Arrow */}
               <ArrowUpRight
-                className={`absolute right-3 top-3 h-4 w-4 text-gray-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 sm:right-4 sm:top-4 ${ch.countColor}`}
+                className={`absolute right-3 top-3 h-4 w-4 text-gray-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${ch.countColor}`}
               />
             </button>
           ))}
