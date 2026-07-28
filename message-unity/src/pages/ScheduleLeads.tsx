@@ -1,9 +1,13 @@
-import { useEffect, useState, Fragment } from "react";
+import { useEffect, useRef, useState, Fragment } from "react";
 import {
-  GraduationCap, User, Inbox, ArrowLeft, ChevronDown, CalendarCheck,
+  GraduationCap, User, Inbox, ArrowLeft, ChevronDown, CalendarCheck, Pencil, Plus, Loader2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Application {
   _id: string;
@@ -36,6 +40,32 @@ function formatDateTime(dateStr?: string) {
   return d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+// Bookings are stored as display strings ("2:34 PM"), but <input type="time">
+// needs 24h "HH:mm" — convert both ways so an edit round-trips cleanly.
+function toTimeInput(value?: string) {
+  if (!value) return "";
+  const m = value.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return "";
+  let h = Number(m[1]);
+  const period = m[3]?.toUpperCase();
+  if (period === "PM" && h < 12) h += 12;
+  if (period === "AM" && h === 12) h = 0;
+  if (h > 23) return "";
+  return `${String(h).padStart(2, "0")}:${m[2]}`;
+}
+
+function fromTimeInput(value: string) {
+  if (!value) return "";
+  const [h, m] = value.split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return value;
+  const ampm = h >= 12 ? "PM" : "AM";
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+
+const PROJECTS = ["4th Avenue", "Aponjon", "Green Vista"];
+
+const EMPTY_FORM = { name: "", phone: "", project: "", visit_date: "", visit_time: "" };
+
 // One field in the expanded "full details" panel — shows the complete value, wrapping.
 function Field({ label, value }: { label: string; value?: string }) {
   return (
@@ -43,6 +73,19 @@ function Field({ label, value }: { label: string; value?: string }) {
       <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-0.5 break-words text-sm text-foreground">{value && value.trim() ? value : "—"}</p>
     </div>
+  );
+}
+
+const inputClass =
+  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20";
+
+// Labelled control in the edit dialog.
+function EditField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      {children}
+    </label>
   );
 }
 
@@ -56,8 +99,95 @@ export default function ScheduleLeads() {
   // easymakan gets a simplified site-visit view (name/mobile/project/date/time).
   const isEasymakan = (localStorage.getItem("tenantSlug") ?? "nawjan") === "easymakan";
 
+  // ── Add / edit a booking (easymakan only) ─────────────────────────────────
+  // One dialog serves both: `editing` holds the row being edited, or null when
+  // adding a walk-in visit manually.
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Application | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  // The background poll must not clobber the table while the dialog is open.
+  const formOpenRef = useRef(false);
+  formOpenRef.current = formOpen;
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setSaveError("");
+    setFormOpen(true);
+  };
+
+  const openEdit = (lead: Application) => {
+    setEditing(lead);
+    setForm({
+      name: lead.name ?? "",
+      phone: lead.phone ?? "",
+      project: lead.project ?? "",
+      visit_date: lead.visit_date ?? "",
+      visit_time: toTimeInput(lead.visit_time),
+    });
+    setSaveError("");
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+    setConfirmOpen(false);
+    setSaveError("");
+  };
+
+  const submitForm = async () => {
+    setSaving(true);
+    setSaveError("");
+    const payload = {
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      project: form.project.trim(),
+      visit_date: form.visit_date,
+      visit_time: fromTimeInput(form.visit_time),
+    };
+    try {
+      // The POST route resolves the tenant from the x-tenant-id header the API
+      // client attaches, so a manual add lands in this admin's own tenant.
+      const res = await fetch(
+        editing ? `/api-backend/api/schedule/${editing._id}` : "/api-backend/api/schedule",
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || (editing ? "Failed to update" : "Failed to add"));
+
+      if (editing) {
+        // Swap the saved row in place so the table reflects it immediately.
+        setLeads((prev) => prev.map((l) => (l._id === body._id ? { ...l, ...body } : l)));
+        setSelected((s) => (s && s._id === body._id ? { ...s, ...body } : s));
+      } else if (body?.data?._id) {
+        // Newest first, matching the server's sort.
+        setLeads((prev) => [body.data, ...prev]);
+      } else {
+        formOpenRef.current = false; // dialog is closing — let the refetch through
+        fetchLeads(true);
+      }
+      setConfirmOpen(false);
+      setFormOpen(false);
+      setEditing(null);
+    } catch (err) {
+      setConfirmOpen(false);
+      setSaveError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // silent = background auto-refresh (no skeleton flash / error toast).
   const fetchLeads = async (silent = false) => {
+    if (silent && formOpenRef.current) return; // don't overwrite a row mid-edit
     if (!silent) setLoading(true);
     setError("");
     try {
@@ -110,6 +240,18 @@ export default function ScheduleLeads() {
             </p>
           </div>
         </div>
+
+        {isEasymakan && (
+          <button
+            onClick={openAdd}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:h-10 sm:px-4"
+            style={{ backgroundColor: "#062127" }}
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Add Visit</span>
+            <span className="sr-only sm:hidden">Add Visit</span>
+          </button>
+        )}
       </header>
 
       {/* Error */}
@@ -148,6 +290,7 @@ export default function ScheduleLeads() {
                   {["#", "Name", "Mobile", "Project", "Date", "Time", "Booked On"].map((h) => (
                     <th key={h} className="px-4 py-3 font-semibold">{h}</th>
                   ))}
+                  <th className="px-4 py-3 text-right font-semibold">Edit</th>
                 </tr>
               </thead>
               <tbody>
@@ -160,6 +303,16 @@ export default function ScheduleLeads() {
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_date || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_time || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatDateTime(lead.createdAt)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => openEdit(lead)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        aria-label={`Edit booking for ${lead.name}`}
+                        title="Edit"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -245,25 +398,38 @@ export default function ScheduleLeads() {
           {/* Cards — mobile (compact; tap to open full details) */}
           <div className="space-y-2.5 md:hidden">
             {leads.map((lead) => (
-              <button
+              <div
                 key={lead._id}
-                onClick={() => setSelected(lead)}
-                className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left shadow-sm transition-colors hover:bg-muted/40"
+                className="flex w-full items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-sm"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                  <User className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-semibold">{lead.name}</p>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(lead.createdAt)}</span>
+                <button
+                  onClick={() => setSelected(lead)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <User className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-semibold">{lead.name}</p>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(lead.createdAt)}</span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {lead.project || lead.course || "—"}{lead.phone ? ` · ${lead.phone}` : ""}
+                    </p>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {lead.project || lead.course || "—"}{lead.phone ? ` · ${lead.phone}` : ""}
-                  </p>
-                </div>
-                <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />
-              </button>
+                  {!isEasymakan && <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />}
+                </button>
+                {isEasymakan && (
+                  <button
+                    onClick={() => openEdit(lead)}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    aria-label={`Edit booking for ${lead.name}`}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </>
@@ -307,6 +473,131 @@ export default function ScheduleLeads() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Add / edit booking (easymakan) */}
+      {formOpen && (
+        <Dialog open={formOpen} onOpenChange={(o) => { if (!o && !saving) closeForm(); }}>
+          <DialogContent className="flex max-h-[85vh] w-[calc(100vw_-_1.5rem)] max-w-md flex-col overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+            <DialogHeader>
+              <DialogTitle className="pr-8 text-lg font-bold tracking-tight">
+                {editing ? "Edit Booking" : "Add Site Visit"}
+              </DialogTitle>
+            </DialogHeader>
+
+            <form
+              className="space-y-3.5"
+              onSubmit={(e) => { e.preventDefault(); setSaveError(""); setConfirmOpen(true); }}
+            >
+              <EditField label="Name">
+                <input
+                  value={form.name}
+                  required
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  className={inputClass}
+                />
+              </EditField>
+
+              <EditField label="Mobile">
+                <input
+                  value={form.phone}
+                  required
+                  inputMode="tel"
+                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                  className={inputClass}
+                />
+              </EditField>
+
+              <EditField label="Project">
+                <select
+                  value={form.project}
+                  onChange={(e) => setForm((f) => ({ ...f, project: e.target.value }))}
+                  className={inputClass}
+                >
+                  <option value="">—</option>
+                  {/* Keep any legacy/unknown project value selectable instead of silently dropping it. */}
+                  {(PROJECTS.includes(form.project) || !form.project ? PROJECTS : [form.project, ...PROJECTS]).map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </EditField>
+
+              <div className="grid grid-cols-2 gap-3">
+                <EditField label="Visit Date">
+                  <input
+                    type="date"
+                    value={form.visit_date}
+                    onChange={(e) => setForm((f) => ({ ...f, visit_date: e.target.value }))}
+                    className={inputClass}
+                  />
+                </EditField>
+                <EditField label="Visit Time">
+                  <input
+                    type="time"
+                    value={form.visit_time}
+                    onChange={(e) => setForm((f) => ({ ...f, visit_time: e.target.value }))}
+                    className={inputClass}
+                  />
+                </EditField>
+              </div>
+
+              {editing && (
+                <div className="pt-1 text-[11px] text-muted-foreground">
+                  Booked on {formatDateTime(editing.createdAt)}
+                </div>
+              )}
+
+              {saveError && (
+                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{saveError}</p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  disabled={saving}
+                  className="rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || !form.name.trim() || !form.phone.trim()}
+                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                  style={{ backgroundColor: "#062127" }}
+                >
+                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {editing ? "Save" : "Add Visit"}
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Save confirmation */}
+      <AlertDialog open={confirmOpen} onOpenChange={(o) => { if (!saving) setConfirmOpen(o); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {editing ? "Are you sure to update?" : "Are you sure to add this visit?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {editing
+                ? "This will permanently update this booking's details."
+                : `This will add a new site visit for ${form.name.trim() || "this visitor"}.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>No</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={saving}
+              onClick={(e) => { e.preventDefault(); submitForm(); }}
+            >
+              {saving ? "Saving…" : editing ? "Yes, update" : "Yes, add"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       </div>
     </div>
   );
