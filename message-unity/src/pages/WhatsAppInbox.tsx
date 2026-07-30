@@ -32,6 +32,8 @@ interface WpMessage {
   button_text?: string;
   button_url?: string;
   timestamp: string;
+  // Present on socket pushes (the saved document); the history endpoint omits it.
+  number?: string;
 }
 
 interface SelectedFile {
@@ -48,6 +50,16 @@ const colors = [
   "from-violet-400 to-fuchsia-500",
 ];
 const avatarColor = (s: string) => colors[(s || "a").charCodeAt(0) % colors.length];
+
+// Do two WhatsApp numbers identify the same chat? Stored numbers can carry stray
+// whitespace or formatting, so compare on digits alone. A missing number never
+// matches — better to skip the live append (the next fetch shows it) than to drop
+// someone else's message into the open conversation.
+const sameNumber = (a?: string | null, b?: string | null) => {
+  const digits = (v?: string | null) => String(v ?? "").replace(/\D/g, "");
+  const [x, y] = [digits(a), digits(b)];
+  return !!x && x === y;
+};
 
 // ── AttachmentMenu ─────────────────────────────────────────────
 function AttachmentMenu({
@@ -312,6 +324,9 @@ export default function WhatsAppInbox() {
   const [selectedFile, setSelectedFile]   = useState<SelectedFile | null>(null);
   const socketRef                         = useRef<Socket | null>(null);
   const bottomRef                         = useRef<HTMLDivElement>(null);
+  // The socket handlers are registered once, so they read the open chat from a
+  // ref — a captured activeNumber would be stale for every later message.
+  const activeNumberRef                   = useRef<string | null>(null);
 
   const userRole = localStorage.getItem("userRole") ?? "Admin";
   const userId   = localStorage.getItem("userId") ?? "";
@@ -328,7 +343,13 @@ export default function WhatsAppInbox() {
     socketRef.current = socket;
     // Join the tenant-wide room so conversation-list updates for THIS tenant arrive.
     if (tenantId) socket.emit("join", `tenant:${tenantId}`);
-    socket.on("new_message", (msg: WpMessage) => setMessages((p) => [...p, msg]));
+    socket.on("new_message", (msg: WpMessage) => {
+      // Only append to the chat that is actually open. Without this check a
+      // message from another contact lands in the conversation on screen (the
+      // conversation list, updated separately, still gets it either way).
+      if (!sameNumber(msg.number, activeNumberRef.current)) return;
+      setMessages((p) => [...p, msg]);
+    });
     socket.on("conversation_updated", (updated: Conversation) => {
       setConversations((prev) => {
         const exists = prev.find((c) => c.number === updated.number);
@@ -342,9 +363,14 @@ export default function WhatsAppInbox() {
   }, [tenantId]);
 
   useEffect(() => {
-    // Join the per-conversation room, namespaced by tenant.
-    if (activeNumber && tenantId && socketRef.current)
-      socketRef.current.emit("join", `${tenantId}:${activeNumber}`);
+    // Join the per-conversation room, namespaced by tenant, and leave it again on
+    // switch — otherwise the socket stays subscribed to every chat ever opened.
+    activeNumberRef.current = activeNumber;
+    const socket = socketRef.current;
+    if (!socket || !tenantId || !activeNumber) return;
+    const room = `${tenantId}:${activeNumber}`;
+    socket.emit("join", room);
+    return () => { socket.emit("leave", room); };
   }, [activeNumber, tenantId]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);

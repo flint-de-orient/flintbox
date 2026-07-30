@@ -73,6 +73,13 @@ io.on("connection", (socket) => {
     socket.join(room);
     console.log(`Socket ${socket.id} joined room: ${room}`);
   });
+  // Clients leave a conversation room when they switch chats — without this a
+  // socket keeps receiving messages for every conversation it ever opened.
+  socket.on("leave", (room) => {
+    if (!room) return;
+    socket.leave(room);
+    console.log(`Socket ${socket.id} left room: ${room}`);
+  });
   socket.on("disconnect", () => {
     console.log("🔌 Socket disconnected:", socket.id);
   });
