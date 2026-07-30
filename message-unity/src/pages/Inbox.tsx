@@ -163,7 +163,7 @@ export default function Inbox() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, number, email or message…"
-            className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            className="flex-1 bg-transparent text-sm text-neutral-900 outline-none placeholder:text-neutral-500"
           />
         </div>
 

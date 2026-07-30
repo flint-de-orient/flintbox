@@ -279,7 +279,9 @@ export default function AppLayout() {
             <Input
               type="search"
               placeholder="Search leads, messages, tags…"
-              className="h-10 rounded-md border-border text-sm focus-visible:ring-2"
+              // The field keeps its light background in dark mode, so the text and
+              // placeholder are pinned dark rather than inheriting the theme's white.
+              className="h-10 rounded-md border-border text-sm text-neutral-900 placeholder:text-neutral-500 focus-visible:ring-2"
               style={{ backgroundColor: "#F8FAFC", paddingLeft: 36, paddingRight: 14 }}
             />
           </div>

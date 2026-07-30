@@ -83,7 +83,7 @@ export default function InstagramLeads() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by name or ID…"
-          className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          className="flex-1 bg-transparent text-sm text-neutral-900 outline-none placeholder:text-neutral-500"
         />
       </div>
 
