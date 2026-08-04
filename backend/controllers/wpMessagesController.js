@@ -1,4 +1,5 @@
 const WpMessage = require("../models/WpMessage");
+const ToggledNumber = require("../models/ToggledNumber");
 
 // Treat "null"/"undefined" strings (from upstream JSON-as-text mistakes) as missing.
 const isBadString = (v) => {
@@ -68,6 +69,21 @@ const saveWpMessage = async (req, res) => {
     // tenant_id is stamped automatically by tenantPlugin from the request context
     // (set by resolveInboundTenant before this handler runs).
     const saved = await WpMessage.create({ number, name, message, image, sender, button_text, button_url, timestamp: new Date() });
+
+    // Every number carries a toggle row, created enabled on first contact.
+    // $setOnInsert only, so a number someone has switched OFF is never flipped
+    // back on by a later message.
+    try {
+      await ToggledNumber.updateOne(
+        { number },
+        { $setOnInsert: { number, enabled: true } },
+        { upsert: true }
+      );
+    } catch (e) {
+      // A missing toggle row must never fail the message save — the UI falls
+      // back to ON for an unknown number anyway.
+      console.warn("[toggled_numbers] upsert failed for", number, e.message);
+    }
 
     // Emit real-time events, namespaced by tenant so they never leak across tenants.
     const io  = req.app.get("io");

@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { Input } from "@/components/ui/input";
 import { formatRelative, formatTime, formatDateDivider, isSameDay } from "@/lib/time";
 import { ContactFollowUp } from "@/components/ContactFollowUp";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -55,9 +56,9 @@ const avatarColor = (s: string) => colors[(s || "a").charCodeAt(0) % colors.leng
 // whitespace or formatting, so compare on digits alone. A missing number never
 // matches — better to skip the live append (the next fetch shows it) than to drop
 // someone else's message into the open conversation.
+const digitsOf = (v?: string | null) => String(v ?? "").replace(/\D/g, "");
 const sameNumber = (a?: string | null, b?: string | null) => {
-  const digits = (v?: string | null) => String(v ?? "").replace(/\D/g, "");
-  const [x, y] = [digits(a), digits(b)];
+  const [x, y] = [digitsOf(a), digitsOf(b)];
   return !!x && x === y;
 };
 
@@ -327,6 +328,12 @@ export default function WhatsAppInbox() {
   // The socket handlers are registered once, so they read the open chat from a
   // ref — a captured activeNumber would be stale for every later message.
   const activeNumberRef                   = useRef<string | null>(null);
+  // Header-switch state for numbers that have been flipped at least once, keyed
+  // by digits so formatting differences between the conversation list and the
+  // stored value can't cause a mismatch. Anything absent is ON — the default.
+  const [toggleState, setToggleState]     = useState<Map<string, boolean>>(new Map());
+  const [togglePending, setTogglePending] = useState(false);
+  const isToggledOn = (number?: string | null) => toggleState.get(digitsOf(number)) ?? true;
 
   const userRole = localStorage.getItem("userRole") ?? "Admin";
   const userId   = localStorage.getItem("userId") ?? "";
@@ -374,7 +381,7 @@ export default function WhatsAppInbox() {
   }, [activeNumber, tenantId]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
-  useEffect(() => { fetchConversations(); }, []);
+  useEffect(() => { fetchConversations(); fetchToggled(); }, []);
   useEffect(() => { if (activeNumber) fetchMessages(activeNumber); }, [activeNumber]);
 
   const fetchConversations = async () => {
@@ -397,6 +404,42 @@ export default function WhatsAppInbox() {
       if (target) { setActiveNumber(target.number); setActiveName(target.name); }
       else if (data.length && !activeNumber) { setActiveNumber(data[0].number); setActiveName(data[0].name); }
     } catch { toast.error("Failed to load conversations"); }
+  };
+
+  // Only numbers that have been flipped at least once come back; everything else
+  // stays on the ON default.
+  const fetchToggled = async () => {
+    try {
+      const rows: { number: string; enabled: boolean }[] =
+        await fetch(`${API}/toggled-numbers`).then((r) => r.json());
+      setToggleState(new Map(rows.map((r) => [digitsOf(r.number), r.enabled])));
+    } catch { /* every switch shows its ON default; flipping one still works */ }
+  };
+
+  const setToggle = async (number: string, on: boolean) => {
+    const key = digitsOf(number);
+    const previous = toggleState.get(key);
+    setTogglePending(true);
+    // Optimistic — the switch should feel instant; rolled back if the call fails.
+    setToggleState((prev) => new Map(prev).set(key, on));
+    try {
+      const res = await fetch(`${API}/toggled-numbers`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ number, enabled: on }),
+      });
+      if (!res.ok) throw new Error("Failed");
+    } catch {
+      setToggleState((prev) => {
+        const next = new Map(prev);
+        // Restore exactly what was there — including "no entry at all".
+        if (previous === undefined) next.delete(key); else next.set(key, previous);
+        return next;
+      });
+      toast.error(`Could not switch ${on ? "on" : "off"}`);
+    } finally {
+      setTogglePending(false);
+    }
   };
 
   const fetchMessages = async (number: string) => {
@@ -506,6 +549,15 @@ export default function WhatsAppInbox() {
                 <p className="truncate text-sm font-semibold text-foreground">{active.name || active.number}</p>
                 <p className="truncate text-xs text-muted-foreground">{active.number}</p>
               </div>
+              {/* On/off for this chat — presence of the number in the collection.
+                  Available to every user, no role check. */}
+              <ToggleSwitch
+                size="sm"
+                checked={isToggledOn(active.number)}
+                disabled={togglePending}
+                onChange={(on) => setToggle(active.number, on)}
+                aria-label={`Switch ${active.name || active.number} on or off`}
+              />
               <ContactFollowUp channel="whatsapp" contactId={active.number} />
             </div>
 

@@ -20,8 +20,10 @@ const statsRouter         = require("./routes/stats");
 const contactStatusRouter = require("./routes/contactStatus");
 const demoRouter          = require("./routes/demo");
 const unitStatusRouter    = require("./routes/unitStatus");
+const toggledNumbersRouter = require("./routes/toggledNumbers");
 const { seedTenants }     = require("./config/seedTenants");
 const { seedAdmins }      = require("./controllers/profileController");
+const { seedToggledNumbers } = require("./config/seedToggledNumbers");
 
 const app    = express();
 const server = http.createServer(app);
@@ -52,6 +54,7 @@ app.use("/stats",         statsRouter);
 app.use("/contact-status", contactStatusRouter);
 app.use("/demo-request",   demoRouter);
 app.use("/unit-status",    unitStatusRouter);
+app.use("/toggled-numbers", toggledNumbersRouter);
 
 // 404
 app.use((req, res) => res.status(404).json({ error: `Route ${req.method} ${req.url} not found` }));
@@ -85,6 +88,34 @@ io.on("connection", (socket) => {
   });
 });
 
+// ── Toggle rows ──
+// Every WhatsApp number gets a toggled_numbers row (enabled by default), so a
+// fresh database — a new VPS with its own Mongo — fills itself in.
+//
+// Runs AFTER listen so a large history can't delay the port opening, then
+// repeats: n8n can insert into wp_messages directly, bypassing the API hook
+// that would otherwise create the row. TOGGLE_SEED_INTERVAL_MIN=0 turns the
+// repeat off. Re-running is safe — $setOnInsert never revives a number that
+// someone switched OFF.
+const SEED_INTERVAL_MIN = Number(process.env.TOGGLE_SEED_INTERVAL_MIN ?? 30);
+
+const runToggledNumberSeed = async (label) => {
+  try {
+    const { scanned, inserted } = await seedToggledNumbers();
+    if (inserted || label === "startup")
+      console.log(`✅ Toggled numbers (${label}): ${scanned} number(s), ${inserted} new row(s)`);
+  } catch (err) {
+    console.warn(`⚠️  Toggled-number seed (${label}) failed:`, err.message);
+  }
+};
+
+const startToggledNumberSeed = () => {
+  runToggledNumberSeed("startup");
+  if (SEED_INTERVAL_MIN > 0) {
+    setInterval(() => runToggledNumberSeed("sweep"), SEED_INTERVAL_MIN * 60_000).unref();
+  }
+};
+
 // ── Start ──
 const start = async () => {
   await connectDB();
@@ -94,6 +125,7 @@ const start = async () => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`   Local:        http://localhost:${PORT}`);
     console.log(`   n8n use this: http://192.168.1.14:${PORT}`);
+    startToggledNumberSeed();
   });
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") console.error(`❌ Port ${PORT} already in use`);
