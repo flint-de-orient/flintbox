@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Logo } from "@/components/Logo";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -290,7 +289,6 @@ export default function AppLayout() {
             <Button variant="ghost" size="icon" className="rounded-full" aria-label="Notifications">
               <Bell className="h-[1.1rem] w-[1.1rem]" />
             </Button>
-            <ThemeToggle />
           </div>
         </header>
 

@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from "react";
+import { useTheme } from "next-themes";
 import { Trash2, Camera } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Channel, channelMeta } from "@/data/mockLeads";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,12 @@ interface Employee { _id: string; name: string; email: string; }
 
 const API = "/api-backend";
 const channels: Channel[] = ["whatsapp", "facebook", "instagram", "email"];
+
+const NOTIFICATIONS = [
+  { id: "n1", label: "Email me when a new lead arrives", def: true },
+  { id: "n2", label: "Desktop push for assigned conversations", def: true },
+  { id: "n3", label: "Weekly performance digest", def: false },
+];
 
 // Downscale a chosen image to a small square-ish JPEG data URL so it stays tiny in the DB.
 function resizeImage(file: File, max = 256): Promise<string> {
@@ -55,6 +62,16 @@ export default function Settings() {
   const [empPass, setEmpPass]     = useState("");
   const [empSaving, setEmpSaving] = useState(false);
   const isAdmin = (localStorage.getItem("userRole") ?? "Admin") === "Admin";
+  // The toggle is controlled, so these rows need real state (they were
+  // uncontrolled defaultChecked switches before).
+  const [notifs, setNotifs] = useState<Record<string, boolean>>(
+    Object.fromEntries(NOTIFICATIONS.map((n) => [n.id, n.def]))
+  );
+  // Theme lives here now — it was removed from the app header.
+  const { theme, resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  const isDark = mounted && (resolvedTheme ?? theme) === "dark";
   const [connected, setConnected] = useState<Record<Channel, boolean>>({
     whatsapp: true, facebook: true, instagram: false, email: true,
   });
@@ -220,9 +237,11 @@ export default function Settings() {
                 </div>
                 <div className="flex items-center gap-3">
                   {isOn && <Badge variant="secondary" className="hidden sm:inline-flex">Active</Badge>}
-                  <Switch
+                  <ToggleSwitch
+                    size="sm"
                     checked={isOn}
-                    onCheckedChange={(v) => {
+                    aria-label={`${meta.label} integration`}
+                    onChange={(v) => {
                       setConnected((prev) => ({ ...prev, [c]: v }));
                       toast.success(`${meta.label} ${v ? "connected" : "disconnected"}`);
                     }}
@@ -311,18 +330,41 @@ export default function Settings() {
         </section>
       )}
 
+      {/* Appearance — the only place the theme can be changed. */}
+      <section className="rounded-xl border border-border bg-card p-4 shadow-elegant sm:p-6">
+        <h2 className="text-lg font-semibold">Appearance</h2>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm">Dark mode</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {isDark ? "Using the dark theme." : "Using the light theme."} Saved on this device.
+            </p>
+          </div>
+          {/* next-themes resolves the stored preference on the client, so the
+              switch stays disabled until then to avoid a wrong first paint. */}
+          <ToggleSwitch
+            size="sm"
+            checked={isDark}
+            disabled={!mounted}
+            onChange={(on) => setTheme(on ? "dark" : "light")}
+            aria-label="Dark mode"
+          />
+        </div>
+      </section>
+
       {/* Notifications */}
       <section className="rounded-xl border border-border bg-card p-4 shadow-elegant sm:p-6">
         <h2 className="text-lg font-semibold">Notifications</h2>
         <ul className="mt-4 space-y-4">
-          {[
-            { id: "n1", label: "Email me when a new lead arrives", def: true },
-            { id: "n2", label: "Desktop push for assigned conversations", def: true },
-            { id: "n3", label: "Weekly performance digest", def: false },
-          ].map((n) => (
-            <li key={n.id} className="flex items-center justify-between">
-              <Label htmlFor={n.id} className="text-sm font-normal">{n.label}</Label>
-              <Switch id={n.id} defaultChecked={n.def} />
+          {NOTIFICATIONS.map((n) => (
+            <li key={n.id} className="flex items-center justify-between gap-4">
+              <p className="text-sm">{n.label}</p>
+              <ToggleSwitch
+                size="sm"
+                checked={notifs[n.id]}
+                aria-label={n.label}
+                onChange={(v) => setNotifs((prev) => ({ ...prev, [n.id]: v }))}
+              />
             </li>
           ))}
         </ul>
