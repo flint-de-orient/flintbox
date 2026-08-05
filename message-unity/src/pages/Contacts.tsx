@@ -1,13 +1,14 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { Search, Download, Phone, Mail, MessageSquare } from "lucide-react";
+import { Search, Download, Phone, Mail, MessageSquare, Clock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { ChannelIcon } from "@/components/ChannelIcon";
+import { FollowUpPicker } from "@/components/FollowUpPicker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Channel, channelMeta } from "@/data/mockLeads";
-import { formatRelative } from "@/lib/time";
+import { formatRelative, toFollowUpISO, formatFollowUp } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -80,7 +81,7 @@ const statusLabelMap: Record<string, string> = {
   closed_lost: "Closed Lost",
 };
 
-interface NoteEntry { text: string; author: string; at: string; type?: string; }
+interface NoteEntry { text: string; author: string; at: string; type?: string; followUpAt?: string; }
 
 const noteTypes = [
   { value: "call",    label: "Call",    Icon: Phone },
@@ -105,15 +106,39 @@ function NotesDialog({
 }) {
   const [addDraft, setAddDraft] = useState("");
   const [noteType, setNoteType] = useState<string>("call");
+  const [followUpDate, setFollowUpDate] = useState("");
+  const [followUpTime, setFollowUpTime] = useState("");
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [showAll, setShowAll] = useState(false);
 
+  // Newest first for display only — notes stay in write order underneath, so
+  // each row carries its original index for editing.
+  const ordered = useMemo(
+    () =>
+      notes
+        .map((n, index) => ({ n, index }))
+        .sort((a, b) => {
+          const ta = a.n.at ? new Date(a.n.at).getTime() : 0;
+          const tb = b.n.at ? new Date(b.n.at).getTime() : 0;
+          return tb - ta || b.index - a.index;   // undated notes fall back to write order
+        }),
+    [notes]
+  );
+
   const addNote = () => {
     const text = addDraft.trim();
     if (!text) return;
-    onPersist([...notes, { text, author: userName, at: new Date().toISOString(), type: noteType }]);
+    onPersist([...notes, {
+      text,
+      author: userName,
+      at: new Date().toISOString(),
+      type: noteType,
+      followUpAt: toFollowUpISO(followUpDate, followUpTime),
+    }]);
     setAddDraft("");
+    setFollowUpDate("");
+    setFollowUpTime("");
   };
   const saveEdit = () => {
     if (editIndex === null) return;
@@ -139,8 +164,8 @@ function NotesDialog({
               No activity yet. Log your first note below.
             </p>
           )}
-          {(showAll ? notes : notes.slice(0, 2)).map((n, i, arr) => (
-            <div key={i} className="relative flex gap-3 pb-3 last:pb-1">
+          {(showAll ? ordered : ordered.slice(0, 2)).map(({ n, index }, i, arr) => (
+            <div key={index} className="relative flex gap-3 pb-3 last:pb-1">
               {i < arr.length - 1 && (
                 <span className="timeline-line absolute left-[13px] top-7 bottom-0 w-[2px] rounded-full" aria-hidden />
               )}
@@ -148,7 +173,7 @@ function NotesDialog({
                 <NoteTypeIcon type={n.type} />
               </span>
               <div className="min-w-0 flex-1 rounded-md border border-border bg-muted/30 px-2.5 py-1.5">
-                {editIndex === i ? (
+                {editIndex === index ? (
                   <div className="space-y-2">
                     <textarea
                       value={editDraft}
@@ -164,12 +189,18 @@ function NotesDialog({
                 ) : (
                   <>
                     <p className="whitespace-pre-wrap break-words text-sm">{n.text}</p>
+                    {n.followUpAt && (
+                      <p className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                        <Clock className="h-2.5 w-2.5 shrink-0" strokeWidth={2.5} />
+                        Call back {formatFollowUp(n.followUpAt)}
+                      </p>
+                    )}
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">
                         {n.author || "—"}{n.at ? ` · ${new Date(n.at).toLocaleString()}` : ""}
                       </span>
                       <button
-                        onClick={() => { setEditIndex(i); setEditDraft(n.text); }}
+                        onClick={() => { setEditIndex(index); setEditDraft(n.text); }}
                         className="shrink-0 text-[10px] font-semibold text-primary hover:underline"
                       >
                         Edit
@@ -223,6 +254,15 @@ function NotesDialog({
               placeholder="Write what happened…"
               rows={2}
               className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Call back</p>
+            <FollowUpPicker
+              date={followUpDate}
+              time={followUpTime}
+              onDateChange={setFollowUpDate}
+              onTimeChange={setFollowUpTime}
             />
           </div>
           <Button
@@ -366,7 +406,7 @@ export default function Contacts() {
         const map: Record<string, { status: string; notes: NoteEntry[] }> = {};
         rows.forEach((s) => {
           const notes: NoteEntry[] = Array.isArray(s.notes)
-            ? s.notes.map((n) => ({ text: n.text || "", author: n.author || "", at: n.at || "" }))
+            ? s.notes.map((n) => ({ text: n.text || "", author: n.author || "", at: n.at || "", type: n.type, followUpAt: n.followUpAt }))
             : (s.note ? [{ text: s.note, author: "", at: "" }] : []);
           map[`${s.channel}-${s.contactId}`] = { status: s.status || "not_contacted", notes };
         });
@@ -382,7 +422,7 @@ export default function Contacts() {
       const res = await fetch(`${API}/contact-status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel: l.channel, contactId: l.handle, status, contactedBy: userName }),
+        body: JSON.stringify({ channel: l.channel, contactId: l.handle, contactName: l.name, status, contactedBy: userName }),
       });
       if (!res.ok) throw new Error();
     } catch {
@@ -403,7 +443,7 @@ export default function Contacts() {
       const res = await fetch(`${API}/contact-status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel: l.channel, contactId: l.handle, status, notes, contactedBy: userName }),
+        body: JSON.stringify({ channel: l.channel, contactId: l.handle, contactName: l.name, status, notes, contactedBy: userName }),
       });
       if (!res.ok) throw new Error();
     } catch {

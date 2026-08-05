@@ -19,11 +19,42 @@ router.post("/", resolveInboundTenant(null), async (req, res) => {
       name, dob, gender, phone, email, address, pincode, course, qualification, visit_date, visit_time, project,
       tenant_slug: req.tenant?.slug || req.body.tenant_slug || "",
     });
+    // Tell every open dashboard for this tenant, so the notification bell picks
+    // a new booking up without waiting for its next poll.
+    const io = req.app.get("io");
+    if (io && req.tenant?._id) {
+      io.to(`tenant:${String(req.tenant._id)}`).emit("schedule_booked", {
+        _id: entry._id, name: entry.name, phone: entry.phone,
+        project: entry.project, visit_date: entry.visit_date, visit_time: entry.visit_time,
+      });
+    }
+
     console.log("[POST /api/schedule] Saved:", entry._id);
     return res.status(201).json({ message: "Application saved", data: entry });
   } catch (err) {
     console.error("[POST /api/schedule] ERROR:", err.message);
     return res.status(500).json({ error: "Failed to save application" });
+  }
+});
+
+// GET /api/schedule/reminders — site visits booked for around now (±2 days),
+// so the notification bell can surface the ones happening today. The window is
+// wide on purpose: the caller decides what counts as "today" in ITS OWN
+// timezone. visit_date is stored as ISO "YYYY-MM-DD", so a string range works.
+// Declared before any /:id route so "reminders" isn't read as an id.
+router.get("/reminders", requireAuthTenant, async (req, res) => {
+  try {
+    const day = (offset) => {
+      const d = new Date(Date.now() + offset * 24 * 60 * 60 * 1000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const entries = await Schedule.find({ visit_date: { $gte: day(-2), $lte: day(2) } })
+      .select("name phone project visit_date visit_time")
+      .sort({ visit_date: 1 })
+      .lean();
+    return res.json(entries);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 });
 
@@ -73,6 +104,16 @@ router.patch("/:id", requireAuthTenant, async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!updated) return res.status(404).json({ error: "Booking not found" });
+
+    // An edited visit date/time changes what the bell should show.
+    const io = req.app.get("io");
+    if (io && req.tenant?._id) {
+      io.to(`tenant:${String(req.tenant._id)}`).emit("schedule_booked", {
+        _id: updated._id, name: updated.name, phone: updated.phone,
+        project: updated.project, visit_date: updated.visit_date, visit_time: updated.visit_time,
+      });
+    }
+
     console.log("[PATCH /api/schedule] Updated:", updated._id);
     return res.json(updated);
   } catch (err) {

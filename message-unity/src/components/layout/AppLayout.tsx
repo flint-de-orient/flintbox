@@ -4,7 +4,6 @@ import {
   Inbox as InboxIcon,
   Users,
   Settings as SettingsIcon,
-  Bell,
   Search,
   LogOut,
   Menu,
@@ -17,6 +16,7 @@ import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChannelIcon } from "@/components/ChannelIcon";
+import { NotificationBell } from "@/components/NotificationBell";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -286,9 +286,7 @@ export default function AppLayout() {
           </div>
 
           <div className="ml-auto flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="rounded-full" aria-label="Notifications">
-              <Bell className="h-[1.1rem] w-[1.1rem]" />
-            </Button>
+            <NotificationBell />
           </div>
         </header>
 

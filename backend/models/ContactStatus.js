@@ -10,6 +10,9 @@ const noteSchema = new mongoose.Schema(
     author: { type: String, default: "" },
     at:     { type: Date },
     type:   { type: String, default: "message" }, // call | message | email
+    // When the contact asked to be called back. Optional — `at` is when the note
+    // was written, this is a future appointment.
+    followUpAt: { type: Date, default: null },
   },
   { _id: false }
 );
@@ -20,6 +23,7 @@ const contactStatusSchema = new mongoose.Schema(
     tenant_id:   { type: mongoose.Schema.Types.ObjectId, ref: "Tenant", required: true, index: true },
     channel:     { type: String, required: true },
     contactId:   { type: String, required: true }, // e.g. the WhatsApp number
+    contactName: { type: String, default: "" },    // shown on call-back reminders
     contacted:   { type: Boolean, default: false },
     contactedAt: { type: Date, default: null },
     contactedBy: { type: String, default: "" },

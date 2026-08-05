@@ -558,7 +558,7 @@ export default function WhatsAppInbox() {
                 onChange={(on) => setToggle(active.number, on)}
                 aria-label={`Switch ${active.name || active.number} on or off`}
               />
-              <ContactFollowUp channel="whatsapp" contactId={active.number} />
+              <ContactFollowUp channel="whatsapp" contactId={active.number} contactName={active.name} />
             </div>
 
             <div
