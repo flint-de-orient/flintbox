@@ -62,7 +62,8 @@ function fromTimeInput(value: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${ampm}`;
 }
 
-const PROJECTS = ["4th Avenue", "Aponjon", "Green Vista"];
+// Mirrors the project list on the public booking form (EasymakanSchedule.tsx).
+const PROJECTS = ["4th Avenue", "Aponjon", "Green Vista", "Vivid Vista"];
 
 const EMPTY_FORM = { name: "", phone: "", project: "", visit_date: "", visit_time: "" };
 

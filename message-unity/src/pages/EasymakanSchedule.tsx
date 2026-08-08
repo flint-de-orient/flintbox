@@ -258,6 +258,7 @@ export default function EasymakanSchedule() {
                   <option value="4th Avenue">4th Avenue</option>
                   <option value="Aponjon">Aponjon</option>
                   <option value="Green Vista">Green Vista</option>
+                  <option value="Vivid Vista">Vivid Vista</option>
                 </select>
                 <ChevronDown
                   className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 text-gray-400"
