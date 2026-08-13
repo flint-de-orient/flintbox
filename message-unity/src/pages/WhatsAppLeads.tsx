@@ -1,35 +1,25 @@
 import { useEffect, useState } from "react";
 import { Search, Phone, ArrowLeft, Check } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
+import { LeadBadge } from "@/components/LeadBadge";
+import { useLeadScores } from "@/lib/leadScore";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 const API = "/api-backend";
 
-// Lead temperature from the number of messages the person sent (sender = "user").
-//   >= 5 → Hot · 3–4 → Warm · 1–2 → Cold · 0 → none
-function leadTag(userCount: number): string | null {
-  if (userCount >= 5) return "Hot lead";
-  if (userCount > 2)  return "Warm lead";
-  if (userCount >= 1) return "Cold lead";
-  return null;
-}
-const leadBadgeClass = (t: string) =>
-  t === "Hot lead"   ? "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
-  : t === "Warm lead" ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400"
-  : t === "Cold lead" ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-400"
-  : "";
+// Lead temperature comes from the scoring engine — see components/LeadBadge.tsx.
+// This page used to derive it from message count, which made anyone who sent
+// five greetings a Hot lead.
 
 interface Lead {
   name: string;
   number: string;
-  userCount: number;
 }
 
 interface WpConversation {
   number: string;
   name?: string;
-  userCount?: number;
 }
 
 export default function WhatsAppLeads() {
@@ -39,6 +29,7 @@ export default function WhatsAppLeads() {
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
   const [contacted, setContacted] = useState<Record<string, boolean>>({});
+  const { scoreFor } = useLeadScores();
 
   useEffect(() => {
     fetch(`${API}/wp/conversations`)
@@ -54,7 +45,7 @@ export default function WhatsAppLeads() {
           const number = String(r.number || "").trim();
           if (!number || seen.has(number)) continue;
           seen.add(number);
-          list.push({ number, name: String(r.name || "").trim(), userCount: Number(r.userCount) || 0 });
+          list.push({ number, name: String(r.name || "").trim() });
         }
         setLeads(list);
       })
@@ -155,7 +146,7 @@ export default function WhatsAppLeads() {
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((lead) => {
-                const tag = leadTag(lead.userCount);
+                const score = scoreFor(lead.number);
                 const isContacted = !!contacted[lead.number];
                 return (
                   <div
@@ -190,11 +181,7 @@ export default function WhatsAppLeads() {
                         {isContacted && <Check className="h-2.5 w-2.5" />}
                         {isContacted ? "Contacted" : "Not contacted"}
                       </button>
-                      {tag && (
-                        <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium ${leadBadgeClass(tag)}`}>
-                          {tag}
-                        </span>
-                      )}
+                      <LeadBadge score={score} />
                     </div>
                   </div>
                 );

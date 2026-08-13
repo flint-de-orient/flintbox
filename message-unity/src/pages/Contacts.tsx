@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { FollowUpPicker } from "@/components/FollowUpPicker";
+import { LeadBadge } from "@/components/LeadBadge";
+import { useLeadScores, LEAD_LABEL } from "@/lib/leadScore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,16 +26,22 @@ const dateFilterOptions: { value: DateFilter; label: string }[] = [
   { value: "week",      label: "Last 1 week" },
 ];
 
-type LeadFilter = "all" | "hot" | "warm" | "cold";
+// The four bands from the scheme, kept distinct rather than folded into the
+// three-label CRM view — Priority Hot is a human-sales queue, so it needs to be
+// filterable on its own.
+//   0-29 Cold · 30-54 Warm · 55-74 Hot · 75-100 Priority Hot
+type LeadFilter = "all" | "priority" | "hot" | "warm" | "cold";
 const leadFilterOptions: { value: LeadFilter; label: string }[] = [
-  { value: "all",  label: "All leads" },
-  { value: "hot",  label: "Hot leads" },
-  { value: "warm", label: "Warm leads" },
-  { value: "cold", label: "Cold leads" },
+  { value: "all",      label: "All leads" },
+  { value: "priority", label: "Priority hot" },
+  { value: "hot",      label: "Hot leads" },
+  { value: "warm",     label: "Warm leads" },
+  { value: "cold",     label: "Cold leads" },
 ];
-// Filter values map to the three-label CRM view; Priority Hot folds into Hot.
-const LEAD_FILTER_LABEL: Record<Exclude<LeadFilter, "all">, string> = {
-  hot: "HOT", warm: "WARM", cold: "COLD",
+// Matched against `temperature`, so "Hot leads" means 55-74 exactly and does
+// not silently include the Priority Hot band above it.
+const LEAD_FILTER_TEMPERATURE: Record<Exclude<LeadFilter, "all">, string> = {
+  priority: "PRIORITY_HOT", hot: "HOT", warm: "WARM", cold: "COLD",
 };
 
 const colorPalette = [
@@ -49,57 +57,8 @@ const colorPalette = [
 const pickColor = (s: string) =>
   colorPalette[Math.abs([...s].reduce((a, c) => a + c.charCodeAt(0), 0)) % colorPalette.length];
 
-// Lead temperature comes from the scoring engine (backend config/leadScoring.js),
-// which reads what the customer actually asked for. It replaced a rule that
-// counted messages — nine "hi"s used to make someone a Hot lead, which is the
-// exact failure the scoring scheme exists to prevent.
-export interface LeadScore {
-  channel: string;
-  contactId: string;
-  lead_score: number;
-  temperature: "COLD" | "WARM" | "HOT" | "PRIORITY_HOT" | "CLOSED";
-  crm_label: "COLD" | "WARM" | "HOT" | "CLOSED";
-  intent_level: string;
-  visit_status: string;
-  human_handoff: boolean;
-  next_best_action: string;
-}
-
-// Stored numbers carry stray formatting, so match on digits alone.
-const digitsOf = (v?: string | null) => String(v ?? "").replace(/\D/g, "");
-
-const LEAD_LABEL: Record<string, string> = {
-  PRIORITY_HOT: "Priority hot", HOT: "Hot lead", WARM: "Warm lead", COLD: "Cold lead", CLOSED: "Closed",
-};
-const leadBadgeClass = (t: string) =>
-  t === "PRIORITY_HOT" ? "border-red-300 bg-red-100 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
-  : t === "HOT"    ? "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
-  : t === "WARM"   ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400"
-  : t === "COLD"   ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-400"
-  : t === "CLOSED" ? "border-border bg-muted text-muted-foreground"
-  : "";
-
-// Badge + score, or a quiet dash when this contact has not been scored yet.
-function LeadBadge({ score }: { score?: LeadScore }) {
-  if (!score) return <span className="text-xs text-muted-foreground">—</span>;
-  const label = LEAD_LABEL[score.temperature] ?? score.temperature;
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span
-        className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", leadBadgeClass(score.temperature))}
-        title={`${score.lead_score}/100 · ${score.intent_level.replace(/^L\d_/, "").replace(/_/g, " ").toLowerCase()} · ${score.next_best_action}`}
-      >
-        {label}
-      </span>
-      <span className="text-[11px] tabular-nums text-muted-foreground">{score.lead_score}</span>
-      {score.human_handoff && (
-        <span className="rounded bg-violet-100 px-1 text-[10px] font-semibold text-violet-700 dark:bg-violet-950/50 dark:text-violet-300" title="Customer asked for a call or a salesperson">
-          CALL
-        </span>
-      )}
-    </span>
-  );
-}
+// Lead temperature comes from the scoring engine — see components/LeadBadge.tsx.
+// It replaced a rule that counted messages, where nine "hi"s made a Hot lead.
 
 // Follow-up pipeline status options + the colour for the current value.
 const followUpOptions = [
@@ -346,12 +305,10 @@ export default function Contacts() {
   const [followUp, setFollowUp] = useState<Record<string, { status: string; notes: NoteEntry[] }>>({});
   const [modal, setModal] = useState<{ contact: UnifiedContact; status: string } | null>(null);
   const [contacts, setContacts] = useState<UnifiedContact[]>([]);
-  // Scores keyed by `${channel}:${digits}` — the contactId stored by the
-  // scoring engine can carry formatting the conversation list doesn't.
-  const [leadScores, setLeadScores] = useState<Record<string, LeadScore>>({});
+  const { scoreFor: lookupScore } = useLeadScores();
   const scoreFor = useCallback(
-    (c: UnifiedContact) => leadScores[`${c.channel}:${digitsOf(c.handle) || c.handle.toLowerCase()}`],
-    [leadScores]
+    (c: UnifiedContact) => lookupScore(c.handle, c.channel),
+    [lookupScore]
   );
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // contactId -> employeeId
@@ -438,21 +395,6 @@ export default function Contacts() {
 
       setContacts(all);
     }).catch(() => toast.error("Failed to load contacts"));
-
-    // Lead scores load separately: a scoring outage must leave Contacts usable,
-    // just without badges.
-    fetch(`${API}/lead-scores`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows: LeadScore[]) => {
-        if (!Array.isArray(rows)) return;
-        const map: Record<string, LeadScore> = {};
-        for (const row of rows) {
-          const key = digitsOf(row.contactId) || String(row.contactId).toLowerCase();
-          map[`${row.channel}:${key}`] = row;
-        }
-        setLeadScores(map);
-      })
-      .catch(() => {});
   }, []);
 
   // Load saved follow-up status + notes (shared across the team, tenant-scoped).
@@ -551,7 +493,7 @@ export default function Contacts() {
     // Filter on the scored temperature. Unscored contacts drop out of a
     // specific band rather than being lumped into Cold.
     if (leadFilter !== "all")
-      list = list.filter((l) => scoreFor(l)?.crm_label === LEAD_FILTER_LABEL[leadFilter]);
+      list = list.filter((l) => scoreFor(l)?.temperature === LEAD_FILTER_TEMPERATURE[leadFilter]);
     if (query.trim()) {
       const q = query.toLowerCase();
       list = list.filter(
