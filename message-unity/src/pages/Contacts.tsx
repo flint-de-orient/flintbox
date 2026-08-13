@@ -31,8 +31,9 @@ const leadFilterOptions: { value: LeadFilter; label: string }[] = [
   { value: "warm", label: "Warm leads" },
   { value: "cold", label: "Cold leads" },
 ];
-const LEAD_TAG: Record<Exclude<LeadFilter, "all">, string> = {
-  hot: "Hot lead", warm: "Warm lead", cold: "Cold lead",
+// Filter values map to the three-label CRM view; Priority Hot folds into Hot.
+const LEAD_FILTER_LABEL: Record<Exclude<LeadFilter, "all">, string> = {
+  hot: "HOT", warm: "WARM", cold: "COLD",
 };
 
 const colorPalette = [
@@ -48,19 +49,57 @@ const colorPalette = [
 const pickColor = (s: string) =>
   colorPalette[Math.abs([...s].reduce((a, c) => a + c.charCodeAt(0), 0)) % colorPalette.length];
 
-// Lead temperature from the number of messages the person sent (sender = "user").
-//   >= 5 → Hot · 3–4 (more than 2) → Warm · 1–2 → Cold · 0 → none
-function leadTag(userCount: number): string | null {
-  if (userCount >= 5) return "Hot lead";
-  if (userCount > 2)  return "Warm lead";
-  if (userCount >= 1) return "Cold lead";
-  return null;
+// Lead temperature comes from the scoring engine (backend config/leadScoring.js),
+// which reads what the customer actually asked for. It replaced a rule that
+// counted messages — nine "hi"s used to make someone a Hot lead, which is the
+// exact failure the scoring scheme exists to prevent.
+export interface LeadScore {
+  channel: string;
+  contactId: string;
+  lead_score: number;
+  temperature: "COLD" | "WARM" | "HOT" | "PRIORITY_HOT" | "CLOSED";
+  crm_label: "COLD" | "WARM" | "HOT" | "CLOSED";
+  intent_level: string;
+  visit_status: string;
+  human_handoff: boolean;
+  next_best_action: string;
 }
+
+// Stored numbers carry stray formatting, so match on digits alone.
+const digitsOf = (v?: string | null) => String(v ?? "").replace(/\D/g, "");
+
+const LEAD_LABEL: Record<string, string> = {
+  PRIORITY_HOT: "Priority hot", HOT: "Hot lead", WARM: "Warm lead", COLD: "Cold lead", CLOSED: "Closed",
+};
 const leadBadgeClass = (t: string) =>
-  t === "Hot lead"  ? "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
-  : t === "Warm lead" ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400"
-  : t === "Cold lead" ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-400"
+  t === "PRIORITY_HOT" ? "border-red-300 bg-red-100 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
+  : t === "HOT"    ? "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+  : t === "WARM"   ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400"
+  : t === "COLD"   ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-400"
+  : t === "CLOSED" ? "border-border bg-muted text-muted-foreground"
   : "";
+
+// Badge + score, or a quiet dash when this contact has not been scored yet.
+function LeadBadge({ score }: { score?: LeadScore }) {
+  if (!score) return <span className="text-xs text-muted-foreground">—</span>;
+  const label = LEAD_LABEL[score.temperature] ?? score.temperature;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", leadBadgeClass(score.temperature))}
+        title={`${score.lead_score}/100 · ${score.intent_level.replace(/^L\d_/, "").replace(/_/g, " ").toLowerCase()} · ${score.next_best_action}`}
+      >
+        {label}
+      </span>
+      <span className="text-[11px] tabular-nums text-muted-foreground">{score.lead_score}</span>
+      {score.human_handoff && (
+        <span className="rounded bg-violet-100 px-1 text-[10px] font-semibold text-violet-700 dark:bg-violet-950/50 dark:text-violet-300" title="Customer asked for a call or a salesperson">
+          CALL
+        </span>
+      )}
+    </span>
+  );
+}
 
 // Follow-up pipeline status options + the colour for the current value.
 const followUpOptions = [
@@ -307,6 +346,13 @@ export default function Contacts() {
   const [followUp, setFollowUp] = useState<Record<string, { status: string; notes: NoteEntry[] }>>({});
   const [modal, setModal] = useState<{ contact: UnifiedContact; status: string } | null>(null);
   const [contacts, setContacts] = useState<UnifiedContact[]>([]);
+  // Scores keyed by `${channel}:${digits}` — the contactId stored by the
+  // scoring engine can carry formatting the conversation list doesn't.
+  const [leadScores, setLeadScores] = useState<Record<string, LeadScore>>({});
+  const scoreFor = useCallback(
+    (c: UnifiedContact) => leadScores[`${c.channel}:${digitsOf(c.handle) || c.handle.toLowerCase()}`],
+    [leadScores]
+  );
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // contactId -> employeeId
   const [assignedNames, setAssignedNames] = useState<Record<string, string>>({}); // contactId -> employeeName
@@ -357,19 +403,16 @@ export default function Contacts() {
 
   // Load contacts
   useEffect(() => {
-    const toContact = (channel: Channel, id: string, name: string, handle: string, ts: string, userCount: number): UnifiedContact => {
-      const tag = leadTag(userCount);
-      return {
-        id: `${channel}-${id}`,
-        name: name || handle,
-        handle,
-        avatarColor: pickColor(id),
-        channel,
-        status: "open",
-        tags: tag ? [tag] : [],
-        lastMessageAt: ts,
-      };
-    };
+    const toContact = (channel: Channel, id: string, name: string, handle: string, ts: string): UnifiedContact => ({
+      id: `${channel}-${id}`,
+      name: name || handle,
+      handle,
+      avatarColor: pickColor(id),
+      channel,
+      status: "open",
+      tags: [],
+      lastMessageAt: ts,
+    });
 
     Promise.allSettled([
       fetch(`${API}/conversations`).then((r) => r.json()),
@@ -380,21 +423,36 @@ export default function Contacts() {
 
       if (emailRes.status === "fulfilled" && Array.isArray(emailRes.value))
         emailRes.value.forEach((c: { email: string; name: string; lastTimestamp: string; userCount?: number }) =>
-          all.push(toContact("email", c.email, c.name, c.email, c.lastTimestamp, c.userCount ?? 0))
+          all.push(toContact("email", c.email, c.name, c.email, c.lastTimestamp))
         );
 
       if (fbRes.status === "fulfilled" && Array.isArray(fbRes.value))
         fbRes.value.forEach((c: { senderId: string; name: string; lastTimestamp: string; userCount?: number }) =>
-          all.push(toContact("facebook", c.senderId, c.name, c.senderId, c.lastTimestamp, c.userCount ?? 0))
+          all.push(toContact("facebook", c.senderId, c.name, c.senderId, c.lastTimestamp))
         );
 
       if (wpRes.status === "fulfilled" && Array.isArray(wpRes.value))
         wpRes.value.forEach((c: { number: string; name: string; lastTimestamp: string; userCount?: number }) =>
-          all.push(toContact("whatsapp", c.number, c.name, c.number, c.lastTimestamp, c.userCount ?? 0))
+          all.push(toContact("whatsapp", c.number, c.name, c.number, c.lastTimestamp))
         );
 
       setContacts(all);
     }).catch(() => toast.error("Failed to load contacts"));
+
+    // Lead scores load separately: a scoring outage must leave Contacts usable,
+    // just without badges.
+    fetch(`${API}/lead-scores`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: LeadScore[]) => {
+        if (!Array.isArray(rows)) return;
+        const map: Record<string, LeadScore> = {};
+        for (const row of rows) {
+          const key = digitsOf(row.contactId) || String(row.contactId).toLowerCase();
+          map[`${row.channel}:${key}`] = row;
+        }
+        setLeadScores(map);
+      })
+      .catch(() => {});
   }, []);
 
   // Load saved follow-up status + notes (shared across the team, tenant-scoped).
@@ -490,14 +548,17 @@ export default function Contacts() {
     }
 
     if (active !== "all") list = list.filter((l) => l.channel === active);
-    if (leadFilter !== "all") list = list.filter((l) => l.tags.includes(LEAD_TAG[leadFilter]));
+    // Filter on the scored temperature. Unscored contacts drop out of a
+    // specific band rather than being lumped into Cold.
+    if (leadFilter !== "all")
+      list = list.filter((l) => scoreFor(l)?.crm_label === LEAD_FILTER_LABEL[leadFilter]);
     if (query.trim()) {
       const q = query.toLowerCase();
       list = list.filter(
         (l) =>
           l.name.toLowerCase().includes(q) ||
           l.handle.toLowerCase().includes(q) ||
-          l.tags.some((t) => t.toLowerCase().includes(q))
+          (LEAD_LABEL[scoreFor(l)?.temperature ?? ""] ?? "").toLowerCase().includes(q)
       );
     }
     // Date-range filter
@@ -513,15 +574,24 @@ export default function Contacts() {
     // Sort: newest-first by default; "oldest" reverses it.
     const sorted = [...list].sort((a, b) => ts(b) - ts(a));
     return dateFilter === "oldest" ? sorted.reverse() : sorted;
-  }, [contacts, query, active, isAdmin, assignments, userId, dateFilter, leadFilter]);
+    // scoreFor must be a dependency: without it the list would not re-filter
+    // when lead scores finish loading after the contacts.
+  }, [contacts, query, active, isAdmin, assignments, userId, dateFilter, leadFilter, scoreFor]);
 
   const exportCSV = () => {
     const rows = [
-      ["Name", "Handle", "Channel", "Status", "Tags", "Assigned", "Last activity"],
-      ...filtered.map((l) => [
-        l.name, l.handle, l.channel, l.status,
-        l.tags.join("|"), assignedNames[l.id] ?? "", l.lastMessageAt,
-      ]),
+      ["Name", "Handle", "Channel", "Status", "Lead", "Score", "Intent level", "Next best action", "Assigned", "Last activity"],
+      ...filtered.map((l) => {
+        const s = scoreFor(l);
+        return [
+          l.name, l.handle, l.channel, l.status,
+          s ? LEAD_LABEL[s.temperature] ?? s.temperature : "",
+          s ? String(s.lead_score) : "",
+          s?.intent_level ?? "",
+          s?.next_best_action ?? "",
+          assignedNames[l.id] ?? "", l.lastMessageAt,
+        ];
+      }),
     ];
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -607,9 +677,7 @@ export default function Contacts() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{l.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{l.handle}</p>
-                    {l.tags.map((t) => (
-                      <span key={t} className={cn("mt-1 inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium", leadBadgeClass(t))}>{t}</span>
-                    ))}
+                    <span className="mt-1 block"><LeadBadge score={scoreFor(l)} /></span>
                   </div>
                   <button
                     onClick={() => openConversation(l)}
@@ -653,7 +721,7 @@ export default function Contacts() {
               <th className="px-3 py-3 text-left font-semibold">Name</th>
               <th className="px-3 py-3 text-left font-semibold">Follow up</th>
               <th className="px-3 py-3 text-left font-semibold">Status</th>
-              <th className="px-3 py-3 text-left font-semibold">Tags</th>
+              <th className="px-3 py-3 text-left font-semibold">Lead score</th>
               <th className="px-3 py-3 text-left font-semibold">Assigned</th>
               <th className="px-3 py-3 text-left font-semibold">Last activity</th>
             </tr>
@@ -700,10 +768,7 @@ export default function Contacts() {
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap gap-1">
-                      {l.tags.map((t) => (
-                        <Badge key={t} variant="outline" className={cn("whitespace-nowrap text-[11px] font-medium", leadBadgeClass(t))}>{t}</Badge>
-                      ))}
-                      {l.tags.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+                      <LeadBadge score={scoreFor(l)} />
                     </div>
                   </td>
                   <td className="px-3 py-3 text-xs">

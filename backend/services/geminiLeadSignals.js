@@ -67,6 +67,8 @@ Rules:
 
 - Report only what the customer actually said or did. Never infer an action from what the assistant offered — a brochure the assistant sent unprompted is not a brochure request.
 - "actions" is a set. List each action once no matter how many times it was asked.
+- Browsing is not a high-intent action. "Show me your 2BHK", "tell me about Aponjon", "what projects do you have" are general_enquiry or tell_me_about. Use "unit_availability" only when they ask about a SPECIFIC unit or whether particular units are still free ("is flat 302 available?", "how many 3BHKs are left on the 5th floor?"). Use "total_cost" only when they ask for an all-inclusive or final figure, not when a price list was simply shown to them.
+- A greeting is not an action. "hi", "hello", "hii", "yo", "jio", "template" and similar carry no intent at all — record nothing for them, however many times they are sent.
 - "visit_stages" records how far the site-visit conversation progressed: engaged_positively (reacted positively to a visit suggestion), day_type (chose weekday or weekend), specific_day (named a day), time_window (named a time), name_provided (gave their name for the visit), confirmed (agreed to the final visit details). List every stage actually reached.
 - Set the "explicit_visit_intent" override when the customer spontaneously asked to visit ("can I come Sunday?", "I want to see the property"), rather than agreeing to a visit the assistant proposed.
 - Set "visit_booked" only when a day AND a time were chosen and the customer agreed.

@@ -131,8 +131,14 @@ function crmLabel(temperature) {
   return "COLD";
 }
 
-const TRANSACTION_READY = ["booking_amount", "negotiable_price", "unit_availability", "specific_floor", "total_cost"];
-const RESEARCHING       = ["floor_plan", "carpet_area", "possession", "rera", "construction_status", "loan_emi", "price", "payment_plan", "developer_credibility"];
+// L5 means the customer is acting on a purchase — asking what it costs to
+// book, or negotiating. It deliberately EXCLUDES unit_availability and
+// total_cost: "show me your 2BHKs" and "what's the all-in price?" are still
+// research, and §8 Rule 3 is explicit that price alone does not make a lead
+// hot. Treating a browse as transaction-ready was how a 15-point COLD lead
+// ended up labelled Transaction Ready.
+const TRANSACTION_READY = ["booking_amount", "negotiable_price", "specific_floor"];
+const RESEARCHING       = ["floor_plan", "carpet_area", "possession", "rera", "construction_status", "loan_emi", "price", "total_cost", "unit_availability", "payment_plan", "developer_credibility"];
 
 // Intent level is deliberately SEPARATE from the numeric score: a 42 that is
 // planning a visit deserves more attention than a 48 that is still comparing.
