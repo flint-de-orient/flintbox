@@ -1,5 +1,6 @@
 const WpMessage = require("../models/WpMessage");
 const ToggledNumber = require("../models/ToggledNumber");
+const { scheduleScoring } = require("../services/leadScoringRunner");
 
 // Treat "null"/"undefined" strings (from upstream JSON-as-text mistakes) as missing.
 const isBadString = (v) => {
@@ -92,6 +93,12 @@ const saveWpMessage = async (req, res) => {
       io.to(`${tid}:${number}`).emit("new_message", saved);
       io.to(`tenant:${tid}`).emit("conversation_updated", { number, name, lastMessage: message, lastTimestamp: saved.timestamp });
     }
+
+    // Re-score this lead shortly. Only customer messages move the score — an
+    // AI reply is not a buying signal. Debounced, so a burst is one extraction.
+    // Deliberately not awaited and cannot throw: scoring must never delay or
+    // fail a message save.
+    if (sender === "user") scheduleScoring(tid, number);
 
     console.log("SAVED:", saved);
     return res.status(201).json({ success: true, data: saved });

@@ -21,9 +21,11 @@ const contactStatusRouter = require("./routes/contactStatus");
 const demoRouter          = require("./routes/demo");
 const unitStatusRouter    = require("./routes/unitStatus");
 const toggledNumbersRouter = require("./routes/toggledNumbers");
+const leadScoresRouter     = require("./routes/leadScores");
 const { seedTenants }     = require("./config/seedTenants");
 const { seedAdmins }      = require("./controllers/profileController");
 const { seedToggledNumbers } = require("./config/seedToggledNumbers");
+const { startLeadScoring }   = require("./services/leadScoringRunner");
 
 const app    = express();
 const server = http.createServer(app);
@@ -55,6 +57,7 @@ app.use("/contact-status", contactStatusRouter);
 app.use("/demo-request",   demoRouter);
 app.use("/unit-status",    unitStatusRouter);
 app.use("/toggled-numbers", toggledNumbersRouter);
+app.use("/lead-scores",     leadScoresRouter);
 
 // 404
 app.use((req, res) => res.status(404).json({ error: `Route ${req.method} ${req.url} not found` }));
@@ -126,6 +129,7 @@ const start = async () => {
     console.log(`   Local:        http://localhost:${PORT}`);
     console.log(`   n8n use this: http://192.168.1.14:${PORT}`);
     startToggledNumberSeed();
+    startLeadScoring();
   });
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") console.error(`❌ Port ${PORT} already in use`);
