@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { SiteShell } from "@/components/site/SiteShell";
 import { ShieldCheck, UserCircle2, ArrowRight, Lock } from "lucide-react";
@@ -23,6 +24,17 @@ const roles = [
 
 export default function SignInPage() {
   const navigate = useNavigate();
+
+  // Tell search engines not to index the sign-in page (drops it from
+  // Google results and sitelinks). Removed again when leaving the page.
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex";
+    document.head.appendChild(meta);
+    document.title = "Sign in — FlintBox";
+    return () => { document.head.removeChild(meta); };
+  }, []);
 
   return (
     <SiteShell>
