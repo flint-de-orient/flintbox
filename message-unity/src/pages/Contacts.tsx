@@ -634,7 +634,7 @@ export default function Contacts() {
                   <select
                     value={fu.status}
                     onChange={(e) => onSelectStatus(l, e.target.value)}
-                    className={cn("rounded-md border border-border bg-background px-2 py-1.5 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring", statusTextClass(fu.status))}
+                    className={cn("w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring", statusTextClass(fu.status))}
                   >
                     {followUpOptions.map((o) => (
                       <option key={o.value} value={o.value} className="text-foreground">{o.label}</option>
@@ -657,15 +657,23 @@ export default function Contacts() {
         </ul>
 
         {/* Desktop */}
-        <table className="hidden w-full min-w-[720px] text-sm md:table">
+        <table className="hidden w-full table-fixed text-sm md:table">
+          <colgroup>
+            <col className="w-[21%]" />
+            <col className="w-[17%]" />
+            <col className="w-[12%]" />
+            <col className="w-[16%]" />
+            <col className="w-[16%]" />
+            <col className="w-[18%]" />
+          </colgroup>
           <thead className="border-b border-border bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
-              <th className="px-3 py-3 text-left font-semibold">Name</th>
-              <th className="px-3 py-3 text-left font-semibold">Follow up</th>
-              <th className="px-3 py-3 text-left font-semibold">Status</th>
-              <th className="px-3 py-3 text-left font-semibold">Lead score</th>
-              <th className="px-3 py-3 text-left font-semibold">Assigned</th>
-              <th className="px-3 py-3 text-left font-semibold">Last activity</th>
+              <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Name</th>
+              <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Follow up</th>
+              <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Status</th>
+              <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Lead score</th>
+              <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Assigned</th>
+              <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Last activity</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -673,17 +681,17 @@ export default function Contacts() {
               const fu = followUp[l.id] ?? { status: "not_contacted", notes: [] };
               return (
                 <tr key={l.id} className="align-top transition-colors hover:bg-accent/30">
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-3">
+                  <td className="px-2 py-3 lg:px-3">
+                    <div className="flex items-center gap-2 lg:gap-3">
                       <Avatar name={l.name} color={l.avatarColor} size={36} />
-                      <div>
-                        <p className="font-semibold">{l.name}</p>
-                        <p className="text-xs text-muted-foreground">{l.handle}</p>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold" title={l.name}>{l.name}</p>
+                        <p className="truncate text-xs text-muted-foreground" title={l.handle}>{l.handle}</p>
                       </div>
                     </div>
                   </td>
                   <td className="px-3 py-3">
-                    <div className="flex w-36 flex-col gap-1.5">
+                    <div className="flex w-full min-w-0 flex-col gap-1.5">
                       <select
                         value={fu.status}
                         onChange={(e) => onSelectStatus(l, e.target.value)}
@@ -705,20 +713,20 @@ export default function Contacts() {
                       )}
                     </div>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-2 py-3 lg:px-3">
                     <Badge variant="secondary" className="capitalize">{l.status}</Badge>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-2 py-3 lg:px-3">
                     <div className="flex flex-wrap gap-1">
                       <LeadBadge score={scoreFor(l)} />
                     </div>
                   </td>
-                  <td className="px-3 py-3 text-xs">
+                  <td className="px-2 py-3 text-xs lg:px-3">
                     {isAdmin ? (
                       <select
                         value={assignments[l.id] ?? ""}
                         onChange={(e) => handleAssign(l.id, l.channel, e.target.value)}
-                        className="rounded-md border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                        className="w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                       >
                         <option value="">Unassigned</option>
                         {employees.map((emp) => (
@@ -726,10 +734,10 @@ export default function Contacts() {
                         ))}
                       </select>
                     ) : (
-                      <span>{assignedNames[l.id] ?? <span className="text-muted-foreground">—</span>}</span>
+                      <span className="block truncate" title={assignedNames[l.id] ?? ""}>{assignedNames[l.id] ?? <span className="text-muted-foreground">—</span>}</span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-xs text-muted-foreground">
+                  <td className="px-2 py-3 text-xs text-muted-foreground lg:px-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="whitespace-nowrap">{formatRelative(l.lastMessageAt)}</span>
                       <button

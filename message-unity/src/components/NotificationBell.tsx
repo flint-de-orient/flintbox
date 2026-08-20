@@ -27,6 +27,7 @@ interface SiteVisit {
   project?: string;
   visit_date: string;
   visit_time?: string;
+  status?: string;
 }
 
 // Dismissed notifications, per browser. Stored with the moment each one would
@@ -147,7 +148,8 @@ export function NotificationBell() {
           };
         }),
       ...visits
-        .filter((v) => isVisitDue(v.visit_date, now))
+        // A visit already marked completed has been dealt with — stop nagging.
+        .filter((v) => v.status !== "Completed" && isVisitDue(v.visit_date, now))
         .map((v) => {
           const at = new Date(`${v.visit_date}T00:00`);
           return {

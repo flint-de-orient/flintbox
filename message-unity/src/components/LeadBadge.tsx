@@ -13,9 +13,9 @@ export function LeadBadge({ score, showScore = false }: { score?: LeadScore; sho
   const label = LEAD_LABEL[score.temperature] ?? score.temperature;
   const level = score.intent_level.replace(/^L\d_/, "").replace(/_/g, " ").toLowerCase();
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span
-        className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium", leadBadgeClass(score.temperature))}
+        className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight", leadBadgeClass(score.temperature))}
         title={`${score.lead_score}/100 · ${level} · ${score.next_best_action}`}
       >
         {label}

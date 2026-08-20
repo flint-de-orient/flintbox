@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, Fragment } from "react";
 import {
   GraduationCap, User, Inbox, ArrowLeft, ChevronDown, CalendarCheck, Pencil, Plus, Loader2,
+  CheckCircle2, Clock, Phone, Building2, CalendarDays,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +24,7 @@ interface Application {
   project?: string;
   visit_date?: string;
   visit_time?: string;
+  status?: string;
   createdAt: string;
 }
 
@@ -38,6 +40,15 @@ function formatDateTime(dateStr?: string) {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   return d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+// Compact "Booked On" for the fixed-width table — 2-digit year keeps the
+// column narrow; the full value stays available as the cell tooltip.
+function formatDateTimeShort(dateStr?: string) {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 // Bookings are stored as display strings ("2:34 PM"), but <input type="time">
@@ -65,7 +76,9 @@ function fromTimeInput(value: string) {
 // Mirrors the project list on the public booking form (EasymakanSchedule.tsx).
 const PROJECTS = ["4th Avenue", "Aponjon", "Green Vista", "Vivid Vista"];
 
-const EMPTY_FORM = { name: "", phone: "", project: "", visit_date: "", visit_time: "" };
+const STATUS_OPTIONS = ["Pending", "Completed"];
+
+const EMPTY_FORM = { name: "", phone: "", project: "", visit_date: "", visit_time: "", status: "Pending" };
 
 // One field in the expanded "full details" panel — shows the complete value, wrapping.
 function Field({ label, value }: { label: string; value?: string }) {
@@ -77,14 +90,44 @@ function Field({ label, value }: { label: string; value?: string }) {
   );
 }
 
+// Visit status pill — display only. Changing a status goes through the edit
+// dialog, so it is always a deliberate save rather than a stray click.
+function StatusBadge({ status }: { status?: string }) {
+  const done = status === "Completed";
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[11px] font-semibold xl:gap-1 xl:px-2 ${
+        done
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          : "border-border bg-muted text-muted-foreground"
+      }`}
+    >
+      {done ? <CheckCircle2 className="h-2.5 w-2.5" /> : <Clock className="h-2.5 w-2.5" />}
+      {done ? "Completed" : "Pending"}
+    </span>
+  );
+}
+
 const inputClass =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20";
+  "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors hover:border-muted-foreground/40 focus:border-ring focus:ring-2 focus:ring-ring/20";
+
+type IconType = React.ComponentType<{ className?: string }>;
+
+// Shared caption above every control in the edit dialog.
+function FieldLabel({ icon: Icon, children }: { icon: IconType; children: React.ReactNode }) {
+  return (
+    <span className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <Icon className="h-3 w-3" />
+      {children}
+    </span>
+  );
+}
 
 // Labelled control in the edit dialog.
-function EditField({ label, children }: { label: string; children: React.ReactNode }) {
+function EditField({ label, icon, children }: { label: string; icon: IconType; children: React.ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <FieldLabel icon={icon}>{label}</FieldLabel>
       {children}
     </label>
   );
@@ -128,6 +171,7 @@ export default function ScheduleLeads() {
       project: lead.project ?? "",
       visit_date: lead.visit_date ?? "",
       visit_time: toTimeInput(lead.visit_time),
+      status: lead.status === "Completed" ? "Completed" : "Pending",
     });
     setSaveError("");
     setFormOpen(true);
@@ -149,6 +193,7 @@ export default function ScheduleLeads() {
       project: form.project.trim(),
       visit_date: form.visit_date,
       visit_time: fromTimeInput(form.visit_time),
+      status: form.status,
     };
     try {
       // The POST route resolves the tenant from the x-tenant-id header the API
@@ -283,31 +328,52 @@ export default function ScheduleLeads() {
       {/* Table — desktop (horizontal scroll if needed) */}
       {!loading && leads.length > 0 && (
         <>
-          <div className="hidden md:block rounded-2xl border border-border bg-card shadow-sm">
+          <div className="hidden md:block overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             {isEasymakan ? (
-            <table className="w-full text-sm">
+            /* table-fixed + percentage columns: the whole row always fits the
+               card, on a 13" laptop and on a wide monitor alike — nothing spills
+               out and there is no horizontal scroll. */
+            <table className="w-full table-fixed text-xs xl:text-sm">
+              <colgroup>
+                <col className="w-[5%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-[11%]" />
+                <col className="w-[9%]" />
+                <col className="w-[17%]" />
+                <col className="w-[16%]" />
+                <col className="w-[6%]" />
+              </colgroup>
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {["#", "Name", "Mobile", "Project", "Date", "Time", "Booked On"].map((h) => (
-                    <th key={h} className="px-4 py-3 font-semibold">{h}</th>
+                  {["#", "Name", "Mobile", "Project", "Date", "Time", "Booked On", "Status"].map((h) => (
+                    <th key={h} className="truncate px-1 py-3 font-semibold lg:px-2">{h}</th>
                   ))}
-                  <th className="px-4 py-3 text-right font-semibold">Edit</th>
+                  <th className="px-1 py-3 text-right font-semibold lg:px-2">Edit</th>
                 </tr>
               </thead>
               <tbody>
                 {leads.map((lead, i) => (
                   <tr key={lead._id} className="border-b border-border/50 align-middle transition-colors last:border-0 hover:bg-muted/30">
-                    <td className="px-4 py-3 text-muted-foreground">{i + 1}</td>
-                    <td className="px-4 py-3 font-medium">{lead.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{lead.phone}</td>
-                    <td className="px-4 py-3 font-medium text-emerald-600 dark:text-emerald-400">{lead.project || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_date || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{lead.visit_time || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatDateTime(lead.createdAt)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-1 py-3 text-muted-foreground lg:px-2">{i + 1}</td>
+                    {/* Anything long is truncated with the full value on hover,
+                        so one booking is always one line. */}
+                    <td className="truncate px-1 py-3 font-medium lg:px-2" title={lead.name}>{lead.name}</td>
+                    <td className="truncate px-1 py-3 text-muted-foreground lg:px-2" title={lead.phone}>{lead.phone}</td>
+                    <td className="truncate px-1 py-3 font-medium text-emerald-600 dark:text-emerald-400 lg:px-2" title={lead.project || ""}>{lead.project || "—"}</td>
+                    <td className="truncate px-1 py-3 text-muted-foreground lg:px-2">{lead.visit_date || "—"}</td>
+                    <td className="truncate px-1 py-3 text-muted-foreground lg:px-2">{lead.visit_time || "—"}</td>
+                    <td className="truncate px-1 py-3 text-muted-foreground lg:px-2" title={formatDateTime(lead.createdAt)}>
+                      {formatDateTimeShort(lead.createdAt)}
+                    </td>
+                    <td className="px-1 py-3 lg:px-2">
+                      <StatusBadge status={lead.status} />
+                    </td>
+                    <td className="px-1 py-3 text-right lg:px-2">
                       <button
                         onClick={() => openEdit(lead)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-8 lg:w-8"
                         aria-label={`Edit booking for ${lead.name}`}
                         title="Edit"
                       >
@@ -421,6 +487,7 @@ export default function ScheduleLeads() {
                   </div>
                   {!isEasymakan && <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />}
                 </button>
+                {isEasymakan && <StatusBadge status={lead.status} />}
                 {isEasymakan && (
                   <button
                     onClick={() => openEdit(lead)}
@@ -450,6 +517,10 @@ export default function ScheduleLeads() {
                 <Field label="Project" value={selected.project} />
                 <Field label="Visit Date" value={selected.visit_date} />
                 <Field label="Visit Time" value={selected.visit_time} />
+                <div className="col-span-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Status</p>
+                  <div className="mt-1"><StatusBadge status={selected.status} /></div>
+                </div>
                 <div className="col-span-2"><Field label="Booked On" value={formatDateTime(selected.createdAt)} /></div>
               </>
               ) : (
@@ -478,43 +549,64 @@ export default function ScheduleLeads() {
       {/* Add / edit booking (easymakan) */}
       {formOpen && (
         <Dialog open={formOpen} onOpenChange={(o) => { if (!o && !saving) closeForm(); }}>
-          <DialogContent className="flex max-h-[85vh] w-[calc(100vw_-_1.5rem)] max-w-md flex-col overflow-y-auto overflow-x-hidden p-4 sm:p-6">
-            <DialogHeader>
-              <DialogTitle className="pr-8 text-lg font-bold tracking-tight">
-                {editing ? "Edit Booking" : "Add Site Visit"}
-              </DialogTitle>
+          <DialogContent className="flex max-h-[88vh] w-[calc(100vw_-_1.5rem)] max-w-md flex-col gap-0 overflow-y-auto overflow-x-hidden p-0">
+            {/* The header carries the booking identity, so "Booked on" no longer
+                needs a stray line of its own down in the form. */}
+            <DialogHeader className="space-y-0 border-b border-border px-3 py-3.5 text-left sm:px-4">
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white shadow-sm"
+                  style={{ backgroundColor: "#062127" }}
+                >
+                  {editing ? <Pencil className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                </span>
+                <div className="min-w-0">
+                  <DialogTitle className="truncate pr-6 text-base font-bold tracking-tight sm:text-lg">
+                    {editing ? "Edit Booking" : "Add Site Visit"}
+                  </DialogTitle>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {editing
+                      ? `Booked on ${formatDateTime(editing.createdAt)}`
+                      : "Log a walk-in or phone booking"}
+                  </p>
+                </div>
+              </div>
             </DialogHeader>
 
             <form
-              className="space-y-3.5"
+              className="space-y-3.5 px-3 py-4 sm:px-4"
               onSubmit={(e) => { e.preventDefault(); setSaveError(""); setConfirmOpen(true); }}
             >
-              <EditField label="Name">
-                <input
-                  value={form.name}
-                  required
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className={inputClass}
-                />
-              </EditField>
+              <div className="grid grid-cols-2 gap-3">
+                <EditField label="Name" icon={User}>
+                  <input
+                    value={form.name}
+                    required
+                    placeholder="Visitor name"
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    className={inputClass}
+                  />
+                </EditField>
 
-              <EditField label="Mobile">
-                <input
-                  value={form.phone}
-                  required
-                  inputMode="tel"
-                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                  className={inputClass}
-                />
-              </EditField>
+                <EditField label="Mobile" icon={Phone}>
+                  <input
+                    value={form.phone}
+                    required
+                    inputMode="tel"
+                    placeholder="Contact number"
+                    onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                    className={inputClass}
+                  />
+                </EditField>
+              </div>
 
-              <EditField label="Project">
+              <EditField label="Project" icon={Building2}>
                 <select
                   value={form.project}
                   onChange={(e) => setForm((f) => ({ ...f, project: e.target.value }))}
-                  className={inputClass}
+                  className={`${inputClass} cursor-pointer`}
                 >
-                  <option value="">—</option>
+                  <option value="">Select a project</option>
                   {/* Keep any legacy/unknown project value selectable instead of silently dropping it. */}
                   {(PROJECTS.includes(form.project) || !form.project ? PROJECTS : [form.project, ...PROJECTS]).map((p) => (
                     <option key={p} value={p}>{p}</option>
@@ -523,51 +615,71 @@ export default function ScheduleLeads() {
               </EditField>
 
               <div className="grid grid-cols-2 gap-3">
-                <EditField label="Visit Date">
+                <EditField label="Visit Date" icon={CalendarDays}>
                   <input
                     type="date"
                     value={form.visit_date}
                     onChange={(e) => setForm((f) => ({ ...f, visit_date: e.target.value }))}
-                    className={inputClass}
+                    className={`${inputClass} cursor-pointer`}
                   />
                 </EditField>
-                <EditField label="Visit Time">
+                <EditField label="Visit Time" icon={Clock}>
                   <input
                     type="time"
                     value={form.visit_time}
                     onChange={(e) => setForm((f) => ({ ...f, visit_time: e.target.value }))}
-                    className={inputClass}
+                    className={`${inputClass} cursor-pointer`}
                   />
                 </EditField>
               </div>
 
-              {editing && (
-                <div className="pt-1 text-[11px] text-muted-foreground">
-                  Booked on {formatDateTime(editing.createdAt)}
-                </div>
-              )}
+              {/* Status is the field an admin comes back to change, so it is a
+                  two-way choice you can hit in one tap, not a dropdown. */}
+              <div className="rounded-xl border border-border bg-muted/30 p-2.5">
+                <FieldLabel icon={CheckCircle2}>Visit Status</FieldLabel>
+                {/* Completed is coloured so a done visit reads at a glance;
+                    Pending is the resting state and keeps the default colour. */}
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                  className={`${inputClass} cursor-pointer font-medium ${
+                    form.status === "Completed" ? "text-emerald-600 dark:text-emerald-400" : ""
+                  }`}
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt} className="text-foreground">{opt}</option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                  {form.status === "Completed"
+                    ? "This visit has already taken place."
+                    : "This visit has not happened yet."}
+                </p>
+              </div>
 
               {saveError && (
-                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{saveError}</p>
+                <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  {saveError}
+                </p>
               )}
 
-              <div className="flex justify-end gap-2 pt-1">
+              <div className="flex gap-2 border-t border-border pt-3.5">
                 <button
                   type="button"
                   onClick={closeForm}
                   disabled={saving}
-                  className="rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
+                  className="flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60 sm:flex-none"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving || !form.name.trim() || !form.phone.trim()}
-                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
                   style={{ backgroundColor: "#062127" }}
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {editing ? "Save" : "Add Visit"}
+                  {editing ? "Save Changes" : "Add Visit"}
                 </button>
               </div>
             </form>

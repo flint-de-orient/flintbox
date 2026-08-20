@@ -8,7 +8,7 @@ const router   = express.Router();
 // Public form. Tenant comes from tenant_slug in the body (the form sends it,
 // derived from the per-tenant link e.g. /schedule?tenant=nawjan). No login.
 router.post("/", resolveInboundTenant(null), async (req, res) => {
-    const { name, dob, gender, phone, email, address, pincode, course, qualification, visit_date, visit_time, project } = req.body;
+    const { name, dob, gender, phone, email, address, pincode, course, qualification, visit_date, visit_time, project, status } = req.body;
   // Only name + phone are universally required (easymakan site-visit form has no email/course).
   if (!name || !phone)
     return res.status(400).json({ error: "name and phone are required" });
@@ -17,6 +17,8 @@ router.post("/", resolveInboundTenant(null), async (req, res) => {
     // tenant_slug stored too (resolved tenant on req.tenant, e.g. "nawjan").
     const entry = await Schedule.create({
       name, dob, gender, phone, email, address, pincode, course, qualification, visit_date, visit_time, project,
+      // Only an admin adding a past walk-in sends this; the public form never does.
+      status: status === "Completed" ? "Completed" : "Pending",
       tenant_slug: req.tenant?.slug || req.body.tenant_slug || "",
     });
     // Tell every open dashboard for this tenant, so the notification bell picks
@@ -49,7 +51,7 @@ router.get("/reminders", requireAuthTenant, async (req, res) => {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     };
     const entries = await Schedule.find({ visit_date: { $gte: day(-2), $lte: day(2) } })
-      .select("name phone project visit_date visit_time")
+      .select("name phone project visit_date visit_time status")
       .sort({ visit_date: 1 })
       .lean();
     return res.json(entries);
@@ -72,7 +74,7 @@ router.get("/", requireAuthTenant, async (req, res) => {
 // tenant_slug, timestamps) is off-limits so a client can't move a booking
 // across tenants or forge its "Booked On" time.
 const EDITABLE = [
-  "name", "phone", "project", "visit_date", "visit_time",
+  "name", "phone", "project", "visit_date", "visit_time", "status",
   "dob", "gender", "email", "address", "pincode", "course", "qualification",
 ];
 
@@ -96,6 +98,8 @@ router.patch("/:id", requireAuthTenant, async (req, res) => {
     return res.status(400).json({ error: "name cannot be empty" });
   if ("phone" in updates && !updates.phone)
     return res.status(400).json({ error: "phone cannot be empty" });
+  if ("status" in updates && !["Pending", "Completed"].includes(updates.status))
+    return res.status(400).json({ error: "status must be Pending or Completed" });
 
   try {
     const updated = await Schedule.findOneAndUpdate(
@@ -104,6 +108,14 @@ router.patch("/:id", requireAuthTenant, async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!updated) return res.status(404).json({ error: "Booking not found" });
+
+    // If the running process compiled the Schedule schema BEFORE status existed,
+    // mongoose strips it from the $set in strict mode and still resolves fine —
+    // the edit would look saved but never reach Mongo. Say so instead.
+    if ("status" in updates && updated.status !== updates.status) {
+      console.error("[PATCH /api/schedule] status was dropped — stale Schedule schema; restart the server.");
+      return res.status(500).json({ error: "Status did not save. Restart the backend so it picks up the status field." });
+    }
 
     // An edited visit date/time changes what the bell should show.
     const io = req.app.get("io");
