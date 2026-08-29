@@ -32,7 +32,7 @@ const seedAdmins = async () => {
 // POST /profile/login — runs UNSCOPED: no tenant is known until the user is found.
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, role } = req.body;
     if (!email || !password)
       return res.status(400).json({ error: "email and password are required" });
 
@@ -47,6 +47,21 @@ const login = async (req, res) => {
 
     if (!result) return res.status(401).json({ error: "Invalid credentials" });
     const { user, tenant } = result;
+
+    // One login page per role: if the request names the door it came through,
+    // the account must match it. Credentials are already correct here, so the
+    // message can safely point at the right door.
+    if (role) {
+      const wanted = String(role).trim().toLowerCase();
+      const actual = String(user.role || "").trim().toLowerCase();
+      if (wanted !== actual) {
+        return res.status(403).json({
+          error: actual === "admin"
+            ? "This is the Employee login. Please use Admin Login instead."
+            : "This is the Admin login. Please use Employee Login instead.",
+        });
+      }
+    }
 
     const token = signToken({
       userId:    String(user._id),

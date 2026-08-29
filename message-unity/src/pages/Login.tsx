@@ -1,5 +1,6 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { ShieldCheck, UserCircle2, ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,11 +10,32 @@ import { toast } from "sonner";
 
 const API = "/api-backend";
 
-export default function Login() {
+export type LoginRole = "Admin" | "employee";
+
+// One page per role. The copy, the icon and the landing page differ, but the
+// credentials themselves are checked the same way — the server decides whether
+// the account matches the door it came through.
+const ROLE_UI: Record<LoginRole, { title: string; blurb: string; icon: typeof ShieldCheck; iconClass: string }> = {
+  Admin: {
+    title: "Admin sign in",
+    blurb: "Full access to all leads, contacts and settings.",
+    icon: ShieldCheck,
+    iconClass: "bg-gradient-to-br from-slate-800 to-slate-950 text-white",
+  },
+  employee: {
+    title: "Employee sign in",
+    blurb: "Access your assigned conversations and leads.",
+    icon: UserCircle2,
+    iconClass: "bg-gradient-to-br from-emerald-400 to-emerald-600 text-white",
+  },
+};
+
+export default function Login({ role }: { role?: LoginRole }) {
   const navigate = useNavigate();
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading]   = useState(false);
+  const ui = role ? ROLE_UI[role] : null;
 
   // Keep the credentials page out of search results and sitelinks.
   useEffect(() => {
@@ -21,9 +43,9 @@ export default function Login() {
     meta.name = "robots";
     meta.content = "noindex";
     document.head.appendChild(meta);
-    document.title = "Log in — FlintBox";
+    document.title = ui ? `${ui.title} — FlintBox` : "Log in — FlintBox";
     return () => { document.head.removeChild(meta); };
-  }, []);
+  }, [ui]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +54,9 @@ export default function Login() {
       const res  = await fetch(`${API}/profile/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        // role is only sent from the per-role pages; /login stays neutral so an
+        // existing bookmark keeps working exactly as before.
+        body: JSON.stringify(role ? { email, password, role } : { email, password }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -48,7 +72,8 @@ export default function Login() {
       localStorage.setItem("tenantId", data.data.tenant_id);
       localStorage.setItem("tenantSlug", data.data.tenant_slug);
       toast.success("Welcome back!");
-      navigate("/dashboard");
+      // Land where the account can actually work: employees have no dashboard.
+      navigate(data.data.role === "Admin" ? "/dashboard" : "/inbox");
     } catch {
       toast.error("Could not reach server");
     } finally {
@@ -68,10 +93,24 @@ export default function Login() {
         </a>
 
         <div className="rounded-xl border border-border bg-card p-8 shadow-elevated animate-fade-in">
-          <h1 className="text-2xl font-bold tracking-tight">Sign in to FlintBox</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Manage every lead from one beautiful inbox.
-          </p>
+          {ui ? (
+            <div className="flex items-center gap-3">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm ${ui.iconClass}`}>
+                <ui.icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h1 className="truncate text-2xl font-bold tracking-tight">{ui.title}</h1>
+                <p className="mt-0.5 text-sm text-muted-foreground">{ui.blurb}</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <h1 className="text-2xl font-bold tracking-tight">Sign in to FlintBox</h1>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Manage every lead from one beautiful inbox.
+              </p>
+            </>
+          )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div className="space-y-2">
@@ -106,6 +145,16 @@ export default function Login() {
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+
+          {ui && (
+            <Link
+              to="/signin"
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Choose a different login
+            </Link>
+          )}
         </div>
       </div>
     </div>

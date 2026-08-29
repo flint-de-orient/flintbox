@@ -6,6 +6,7 @@ import { ShieldCheck, UserCircle2, ArrowRight, Lock } from "lucide-react";
 const roles = [
   {
     key: "admin",
+    path: "/login/admin",
     title: "Admin Login",
     desc: "Full access to all leads, contacts and settings.",
     icon: ShieldCheck,
@@ -14,6 +15,7 @@ const roles = [
   },
   {
     key: "employee",
+    path: "/login/employee",
     title: "Employee Login",
     desc: "Access only your assigned conversations and leads.",
     icon: UserCircle2,
@@ -38,7 +40,7 @@ export default function SignInPage() {
 
   return (
     <SiteShell>
-      <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-10 sm:py-16">
+      <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-3 py-8 sm:px-4 sm:py-16">
         {/* Backdrop */}
         <div className="absolute inset-0 -z-10 bg-aurora opacity-90" aria-hidden />
         <div className="absolute inset-0 -z-10 grid-pattern opacity-[0.3]" aria-hidden />
@@ -49,7 +51,7 @@ export default function SignInPage() {
 
         <div className="w-full max-w-md animate-fade-in">
           {/* Brand + heading */}
-          <div className="mb-7 flex flex-col items-center gap-3 text-center">
+          <div className="mb-5 flex flex-col items-center gap-2 text-center sm:mb-7 sm:gap-3">
             <img
               src="/image.jpg"
               alt="FlintBox Ai"
@@ -64,22 +66,22 @@ export default function SignInPage() {
           </div>
 
           {/* Card */}
-          <div className="rounded-2xl border border-border bg-card/85 p-4 shadow-xl backdrop-blur-sm sm:p-6">
-            <div className="flex flex-col gap-3">
+          <div className="rounded-2xl border border-border bg-card/85 p-2.5 shadow-xl backdrop-blur-sm sm:p-6">
+            <div className="flex flex-col gap-2 sm:gap-3">
               {roles.map((r) => (
                 <button
                   key={r.key}
-                  onClick={() => navigate("/login")}
-                  className={`group flex w-full items-center gap-3 rounded-xl border border-border bg-background p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md sm:gap-4 ${r.ring}`}
+                  onClick={() => navigate(r.path)}
+                  className={`group flex w-full items-center gap-2.5 rounded-xl border border-border bg-background p-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md sm:gap-4 sm:p-4 ${r.ring}`}
                 >
-                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-sm ${r.iconClass}`}>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg shadow-sm sm:h-11 sm:w-11 sm:rounded-xl ${r.iconClass}`}>
                     <r.icon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground sm:text-base">{r.title}</span>
                     <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{r.desc}</span>
                   </span>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary sm:h-5 sm:w-5" />
                 </button>
               ))}
             </div>

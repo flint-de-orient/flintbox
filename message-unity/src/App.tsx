@@ -39,7 +39,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
-  const role = localStorage.getItem("userRole") ?? "Admin";
+  const role = localStorage.getItem("userRole") ?? "employee";
   return role === "Admin" ? <>{children}</> : <Navigate to="/inbox" replace />;
 }
 
@@ -61,6 +61,8 @@ const App = () => (
             <Route path="/contact"   element={<ContactPage />} />
             <Route path="/signin"    element={<SignInPage />} />
             <Route path="/login"     element={<Login />} />
+            <Route path="/login/admin"    element={<Login role="Admin" />} />
+            <Route path="/login/employee" element={<Login role="employee" />} />
             <Route path="/register"  element={<Register />} />
             <Route path="/schedule"  element={<Schedule />} />
             <Route path="/easymakan-schedule" element={<EasymakanSchedule />} />
