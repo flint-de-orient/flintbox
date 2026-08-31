@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight, Check, Pencil, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isSiteVisitTenant } from "@/lib/tenant";
 import { toast } from "sonner";
 
 const API = "/api-backend";
@@ -114,7 +115,9 @@ const str = (v: string | number | null | undefined) =>
 const show = (v: string | number | null | undefined, suffix = "") =>
   v === null || v === undefined || v === "" ? "—" : `${v}${suffix}`;
 
-function EasymakanLeadsBox() {
+// Unit inventory view. The rows come from /unit-status, which is scoped to
+// the logged-in tenant, so each property tenant sees only its own units.
+function UnitListingsBox() {
   const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -526,11 +529,11 @@ export default function LeadsBox() {
   const navigate = useNavigate();
   const [counts, setCounts] = useState<Record<string, number>>({});
 
-  const tenantSlug = localStorage.getItem("tenantSlug") ?? "nawjan";
-  const isEasymakan = tenantSlug === "easymakan";
+  // Property tenants get the unit inventory instead of the channel cards.
+  const showListings = isSiteVisitTenant();
 
   useEffect(() => {
-    if (isEasymakan) return;
+    if (showListings) return;
     channels.forEach((ch) => {
       if (!ch.apiUrl) return;
       fetch(ch.apiUrl)
@@ -542,9 +545,9 @@ export default function LeadsBox() {
         })
         .catch(() => {});
     });
-  }, [isEasymakan]);
+  }, [showListings]);
 
-  if (isEasymakan) return <EasymakanLeadsBox />;
+  if (showListings) return <UnitListingsBox />;
 
   return (
     <div className="h-full overflow-y-auto">

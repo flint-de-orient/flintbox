@@ -9,6 +9,7 @@ const Tenant = require("../models/Tenant");
 //   ├───────────┼──────────────────────┼──────────────┼──────────────┤
 //   │ nawjan    │  <PASTE HERE>        │ <PASTE HERE> │ <PASTE HERE> │
 //   │ easymakan │  <PASTE HERE>        │ <PASTE HERE> │ <PASTE HERE> │
+//   │ ledgerit  │  <PASTE HERE>        │ <PASTE HERE> │ <PASTE HERE> │
 //   └───────────┴──────────────────────┴──────────────┴──────────────┘
 //
 // Uncomment + fill the identity lines below. seedTenants() only sets these on
@@ -28,6 +29,17 @@ const TENANTS = [
     // wa_phone_number_id: "",   // ← Easymakan WhatsApp Cloud API phone_number_id
     // fb_page_id:         "",   // ← Easymakan Facebook Page id
     // ig_id:              "",   // ← Easymakan Instagram account id
+  },
+  {
+    // _id is pinned so this tenant carries the SAME id in every environment,
+    // which makes its data easy to identify by hand. Only applied on first
+    // insert; an existing ledgerit tenant keeps whatever id it already has.
+    _id:  "6a2415ed2c035ad161d93795",
+    name: "Ledgerit",
+    slug: "ledgerit",
+    // wa_phone_number_id: "",   // ← Ledgerit WhatsApp Cloud API phone_number_id
+    // fb_page_id:         "",   // ← Ledgerit Facebook Page id
+    // ig_id:              "",   // ← Ledgerit Instagram account id
   },
 ];
 

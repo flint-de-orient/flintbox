@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Badge } from "@/components/ui/badge";
+import { tenantConfig } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 
 const adminNav = [
@@ -51,7 +52,7 @@ export default function AppLayout() {
   const userName = localStorage.getItem("userName") ?? "";
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
-  const tenantSlug = localStorage.getItem("tenantSlug") ?? "nawjan";
+  const tenant = tenantConfig();
   const mainNav  = isAdmin ? adminNav : employeeNav;
 
   const fetchProfile = () => {
@@ -143,9 +144,9 @@ export default function AppLayout() {
               style={({ isActive }) => isActive ? { backgroundColor: "#10B981" } : {}}
             >
               <item.icon className="h-4 w-4" />
-              {item.to === "/schedule-leads" && tenantSlug === "easymakan"
+              {item.to === "/schedule-leads" && tenant.siteVisit
                 ? "Schedule Booking"
-                : item.to === "/leads" && tenantSlug === "easymakan"
+                : item.to === "/leads" && tenant.siteVisit
                 ? "Listings"
                 : item.label}
             </NavLink>
@@ -154,8 +155,7 @@ export default function AppLayout() {
           {isAdmin && (
             <button
               onClick={() => {
-                const slug = localStorage.getItem("tenantSlug") ?? "nawjan";
-                window.open(slug === "easymakan" ? "/easymakan-schedule" : "/schedule", "_blank");
+                window.open(tenantConfig().bookingPath ?? "/schedule", "_blank");
                 setOpen(false);
               }}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"

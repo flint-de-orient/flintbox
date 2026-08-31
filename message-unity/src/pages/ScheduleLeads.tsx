@@ -9,6 +9,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { isSiteVisitTenant, tenantConfig } from "@/lib/tenant";
 
 interface Application {
   _id: string;
@@ -72,9 +73,6 @@ function fromTimeInput(value: string) {
   const ampm = h >= 12 ? "PM" : "AM";
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${ampm}`;
 }
-
-// Mirrors the project list on the public booking form (EasymakanSchedule.tsx).
-const PROJECTS = ["4th Avenue", "Aponjon", "Green Vista", "Vivid Vista"];
 
 const STATUS_OPTIONS = ["Pending", "Completed"];
 
@@ -140,10 +138,13 @@ export default function ScheduleLeads() {
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [selected, setSelected] = useState<Application | null>(null);
-  // easymakan gets a simplified site-visit view (name/mobile/project/date/time).
-  const isEasymakan = (localStorage.getItem("tenantSlug") ?? "nawjan") === "easymakan";
+  // Property tenants get a simplified site-visit view
+  // (name/mobile/project/date/time); everyone else keeps the admissions table.
+  const isSiteVisit = isSiteVisitTenant();
+  // Same list the public booking form offers for this tenant.
+  const PROJECTS = tenantConfig().projects;
 
-  // ── Add / edit a booking (easymakan only) ─────────────────────────────────
+  // ── Add / edit a booking (property tenants only) ──────────────────────────
   // One dialog serves both: `editing` holds the row being edited, or null when
   // adding a walk-in visit manually.
   const [formOpen, setFormOpen] = useState(false);
@@ -272,22 +273,22 @@ export default function ScheduleLeads() {
             <ArrowLeft className="h-4 w-4 text-muted-foreground" />
           </button>
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white shadow-sm sm:h-10 sm:w-10" style={{ backgroundColor: "#062127" }}>
-            {isEasymakan
+            {isSiteVisit
               ? <CalendarCheck className="h-4 w-4 sm:h-5 sm:w-5" />
               : <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />}
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold tracking-tight sm:text-2xl md:text-3xl">
-              {isEasymakan ? "Schedule Booking" : "Admission Applications"}
+              {isSiteVisit ? "Schedule Booking" : "Admission Applications"}
             </h1>
             <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
-              {leads.length} {isEasymakan ? "booking" : "application"}{leads.length !== 1 ? "s" : ""} received
+              {leads.length} {isSiteVisit ? "booking" : "application"}{leads.length !== 1 ? "s" : ""} received
               {leads.length > 0 && " · tap to view details"}
             </p>
           </div>
         </div>
 
-        {isEasymakan && (
+        {isSiteVisit && (
           <button
             onClick={openAdd}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:h-10 sm:px-4"
@@ -329,7 +330,7 @@ export default function ScheduleLeads() {
       {!loading && leads.length > 0 && (
         <>
           <div className="hidden md:block overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-            {isEasymakan ? (
+            {isSiteVisit ? (
             /* table-fixed + percentage columns: the whole row always fits the
                card, on a 13" laptop and on a wide monitor alike — nothing spills
                out and there is no horizontal scroll. */
@@ -485,10 +486,10 @@ export default function ScheduleLeads() {
                       {lead.project || lead.course || "—"}{lead.phone ? ` · ${lead.phone}` : ""}
                     </p>
                   </div>
-                  {!isEasymakan && <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />}
+                  {!isSiteVisit && <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />}
                 </button>
-                {isEasymakan && <StatusBadge status={lead.status} />}
-                {isEasymakan && (
+                {isSiteVisit && <StatusBadge status={lead.status} />}
+                {isSiteVisit && (
                   <button
                     onClick={() => openEdit(lead)}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -511,7 +512,7 @@ export default function ScheduleLeads() {
               <DialogTitle className="pr-8 text-lg font-bold tracking-tight">{selected.name}</DialogTitle>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-              {isEasymakan ? (
+              {isSiteVisit ? (
               <>
                 <Field label="Mobile" value={selected.phone} />
                 <Field label="Project" value={selected.project} />
@@ -546,7 +547,7 @@ export default function ScheduleLeads() {
         </Dialog>
       )}
 
-      {/* Add / edit booking (easymakan) */}
+      {/* Add / edit booking */}
       {formOpen && (
         <Dialog open={formOpen} onOpenChange={(o) => { if (!o && !saving) closeForm(); }}>
           <DialogContent className="flex max-h-[88vh] w-[calc(100vw_-_1.5rem)] max-w-md flex-col gap-0 overflow-y-auto overflow-x-hidden p-0">
@@ -601,17 +602,28 @@ export default function ScheduleLeads() {
               </div>
 
               <EditField label="Project" icon={Building2}>
-                <select
-                  value={form.project}
-                  onChange={(e) => setForm((f) => ({ ...f, project: e.target.value }))}
-                  className={`${inputClass} cursor-pointer`}
-                >
-                  <option value="">Select a project</option>
-                  {/* Keep any legacy/unknown project value selectable instead of silently dropping it. */}
-                  {(PROJECTS.includes(form.project) || !form.project ? PROJECTS : [form.project, ...PROJECTS]).map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
+                {PROJECTS.length ? (
+                  <select
+                    value={form.project}
+                    onChange={(e) => setForm((f) => ({ ...f, project: e.target.value }))}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    <option value="">Select a project</option>
+                    {/* Keep any legacy/unknown project value selectable instead of silently dropping it. */}
+                    {(PROJECTS.includes(form.project) || !form.project ? PROJECTS : [form.project, ...PROJECTS]).map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                ) : (
+                  /* No project list configured for this tenant yet, so the name
+                     is typed in rather than picked from an empty dropdown. */
+                  <input
+                    value={form.project}
+                    placeholder="Project name"
+                    onChange={(e) => setForm((f) => ({ ...f, project: e.target.value }))}
+                    className={inputClass}
+                  />
+                )}
               </EditField>
 
               <div className="grid grid-cols-2 gap-3">

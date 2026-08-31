@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { User, Phone, Calendar, Clock, ArrowRight, MapPin, Star, CheckCircle, Building2, ChevronDown } from "lucide-react";
+import { tenantConfig } from "@/lib/tenant";
 
 const BRAND = "#10B981";       // secondary / emerald — accent color
 const BRAND_LIGHT = "#34d399"; // secondary-400 — used for gradient highlight
@@ -69,7 +70,12 @@ function Field({
   );
 }
 
-export default function EasymakanSchedule() {
+export default function EasymakanSchedule({ tenantSlug = "easymakan" }: { tenantSlug?: string }) {
+  // Public form: nobody is logged in, so the tenant comes from the route this
+  // visitor opened, never from stored session data. The booking is filed under
+  // exactly that tenant and is invisible to every other one.
+  const tenant = tenantConfig(tenantSlug);
+  const brand = tenant.booking ?? { wordmark: [tenant.name, ""] as [string, string], tagline: "Book Your Site Visit" };
   const [form, setForm] = useState({ name: "", mobile: "", project: "", date: "", time: "" });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -98,7 +104,7 @@ export default function EasymakanSchedule() {
           project: form.project,
           visit_date: form.date,
           visit_time: form.time ? formatTime12h(form.time) : "",
-          tenant_slug: "easymakan",
+          tenant_slug: tenantSlug,
         }),
       });
       if (!res.ok) throw new Error("Failed to save");
@@ -167,19 +173,21 @@ export default function EasymakanSchedule() {
       <div className="relative z-10 w-full max-w-lg flex flex-col items-center gap-7">
 
         {/* Badge */}
-        <div
-          className="flex items-center gap-[6px] px-[14px] py-[6px] rounded-full text-[11px] sm:text-xs font-semibold tracking-widest uppercase"
-          style={{ border: `1px solid rgba(16,185,129,0.35)`, background: "rgba(16,185,129,0.07)", color: BRAND }}
-        >
-          <Star className="w-3 h-3 fill-current" />
-          Premium Real Estate
-          <Star className="w-3 h-3 fill-current" />
-        </div>
+        {brand.badge && (
+          <div
+            className="flex items-center gap-[6px] px-[14px] py-[6px] rounded-full text-[11px] sm:text-xs font-semibold tracking-widest uppercase"
+            style={{ border: `1px solid rgba(16,185,129,0.35)`, background: "rgba(16,185,129,0.07)", color: BRAND }}
+          >
+            <Star className="w-3 h-3 fill-current" />
+            {brand.badge}
+            <Star className="w-3 h-3 fill-current" />
+          </div>
+        )}
 
         {/* Heading */}
         <div className="text-center">
           <h1 className="text-5xl sm:text-7xl font-black tracking-tight leading-none select-none">
-            <span style={{ color: "#ffffff" }}>EASY </span>
+            <span style={{ color: "#ffffff" }}>{brand.wordmark[0]}</span>
             <span
               style={{
                 background: `linear-gradient(90deg, ${BRAND}, ${BRAND_LIGHT}, ${BRAND})`,
@@ -188,23 +196,25 @@ export default function EasymakanSchedule() {
                 backgroundClip: "text",
               }}
             >
-              MAKAN
+              {brand.wordmark[1]}
             </span>
           </h1>
           <p className="mt-3 text-base sm:text-lg font-light tracking-wide" style={{ color: "rgba(255,255,255,0.5)" }}>
-            Find Your Dream Property With Ease
+            {brand.tagline}
           </p>
         </div>
 
-        {/* Stats */}
-        <div className="flex items-center gap-[24px] sm:gap-[32px]">
-          {[["500+", "Properties"], ["98%", "Satisfaction"], ["10+", "Years"]].map(([val, label]) => (
-            <div key={label} className="flex flex-col items-center gap-0.5">
-              <span className="text-lg font-bold" style={{ color: BRAND }}>{val}</span>
-              <span className="text-xs" style={{ color: "rgba(255,255,255,0.35)" }}>{label}</span>
-            </div>
-          ))}
-        </div>
+        {/* Stats — only for a tenant that has its own figures. */}
+        {brand.stats && (
+          <div className="flex items-center gap-[24px] sm:gap-[32px]">
+            {brand.stats.map(([val, label]) => (
+              <div key={label} className="flex flex-col items-center gap-0.5">
+                <span className="text-lg font-bold" style={{ color: BRAND }}>{val}</span>
+                <span className="text-xs" style={{ color: "rgba(255,255,255,0.35)" }}>{label}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Card */}
         <div
@@ -241,7 +251,9 @@ export default function EasymakanSchedule() {
               <Field icon={User} type="text" placeholder="Your Full Name" value={form.name} onChange={set("name")} />
               <Field icon={Phone} type="tel" placeholder="Mobile Number" value={form.mobile} onChange={set("mobile")} />
 
-              {/* Project select */}
+              {/* Project select. A tenant with no configured project list
+                  types the name instead of picking from an empty dropdown. */}
+              {tenant.projects.length ? (
               <div className="relative">
                 <Building2
                   className="absolute left-[14px] top-1/2 -translate-y-1/2 pointer-events-none"
@@ -255,16 +267,18 @@ export default function EasymakanSchedule() {
                   style={{ colorScheme: "light" }}
                 >
                   <option value="" disabled>Select Project</option>
-                  <option value="4th Avenue">4th Avenue</option>
-                  <option value="Aponjon">Aponjon</option>
-                  <option value="Green Vista">Green Vista</option>
-                  <option value="Vivid Vista">Vivid Vista</option>
+                  {tenant.projects.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
                 </select>
                 <ChevronDown
                   className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 text-gray-400"
                   style={{ width: 16, height: 16 }}
                 />
               </div>
+              ) : (
+                <Field icon={Building2} type="text" placeholder="Project of Interest" value={form.project} onChange={set("project")} />
+              )}
 
               <div className="grid grid-cols-2 gap-[10px] sm:gap-[12px]">
                 <Field icon={Calendar} type="date" placeholder="" value={form.date} onChange={set("date")} />

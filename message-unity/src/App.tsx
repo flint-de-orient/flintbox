@@ -65,7 +65,10 @@ const App = () => (
             <Route path="/login/employee" element={<Login role="employee" />} />
             <Route path="/register"  element={<Register />} />
             <Route path="/schedule"  element={<Schedule />} />
-            <Route path="/easymakan-schedule" element={<EasymakanSchedule />} />
+            {/* Public booking form, one route per property tenant. The route
+                fixes which tenant the booking is filed under. */}
+            <Route path="/easymakan-schedule" element={<EasymakanSchedule tenantSlug="easymakan" />} />
+            <Route path="/ledgerit-schedule"  element={<EasymakanSchedule tenantSlug="ledgerit" />} />
 
             {/* Protected app routes */}
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>

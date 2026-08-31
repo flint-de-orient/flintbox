@@ -9,14 +9,11 @@ import { ContactFollowUp } from "@/components/ContactFollowUp";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { tenantConfig } from "@/lib/tenant";
 
 const API = "/api-backend";
 const API_PROXY = "/api-backend";
-// Per-tenant WhatsApp send webhooks (clicking Send posts here).
-const WP_WEBHOOKS: Record<string, string> = {
-  nawjan:    "https://nawjan.flintdeorient.in/webhook/wp",
-  easymakan: "https://n8n.flintdeorient.in/webhook/whatsapp",
-};
+
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 interface Conversation {
@@ -342,8 +339,10 @@ export default function WhatsAppInbox() {
   const wantNumber = searchParams.get("number");
 
   const tenantId = localStorage.getItem("tenantId") ?? "";
-  // WhatsApp send webhook for the logged-in tenant (falls back to nawjan).
-  const wpWebhook = WP_WEBHOOKS[localStorage.getItem("tenantSlug") ?? "nawjan"] ?? WP_WEBHOOKS.nawjan;
+  // Send webhook for the logged-in tenant. A tenant with no number connected
+  // gets NO webhook — sending is disabled rather than quietly going out
+  // through another tenant's WhatsApp number.
+  const wpWebhook = tenantConfig().whatsappWebhook;
 
   useEffect(() => {
     const socket = io();
@@ -453,6 +452,12 @@ export default function WhatsAppInbox() {
 
   const sendMessage = async () => {
     if ((!draft.trim() && !selectedFile) || !activeNumber) return;
+    // No number connected for this tenant yet. Say so instead of posting to
+    // someone else's webhook or failing silently.
+    if (!wpWebhook) {
+      toast.error("WhatsApp sending is not set up for this account yet.");
+      return;
+    }
     const text = draft.trim();
     const file = selectedFile;
     setDraft("");

@@ -9,6 +9,7 @@ const { runWithTenant, runUnscoped } = require("../config/tenantContext");
 const ADMIN_SEED = {
   nawjan:    { name: "Sayantan Dhara",  email: "sayantand652@gmail.com", password: "123456" },
   easymakan: { name: "Easymakan Admin", email: "admin@easymakan.com",    password: "123456" },
+  ledgerit:  { name: "Ledgerit Admin",  email: "admin@ledgerit.in",     password: "ledgerit@123" },
 };
 
 // Ensure every tenant that has a seed entry owns an Admin. Each check/create runs
