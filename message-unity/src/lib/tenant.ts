@@ -75,7 +75,7 @@ const TENANTS: Record<string, TenantConfig> = {
     bookingPath: "/ledgerit-schedule",
     // No projects configured yet, so the project field accepts free text.
     projects: [],
-    // No WhatsApp number connected yet — sending stays disabled until one is.
+    whatsappWebhook: "https://ledgeritn8n.flintdeorient.in/webhook/ledgerit",
     booking: {
       wordmark: ["LEDGER", "IT"],
       tagline: "Book Your Site Visit With Ease",
