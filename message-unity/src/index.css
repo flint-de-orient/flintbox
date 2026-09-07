@@ -281,3 +281,53 @@
   animation: timeline-flow 1.8s linear infinite;
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
 }
+
+/* ── Chart palette ─────────────────────────────────────────────────────────
+   Lead temperature is an ordered ladder (cold → priority hot), so the hues
+   escalate with it. Both sets were run through the data-viz validator: every
+   adjacent pair clears the CVD and normal-vision separation floors in its own
+   mode. The dark steps are chosen for the dark surface, not flipped from light
+   — dark yellow sits too close to the light red, so red is re-stepped there.
+   Light-mode yellow is below 3:1 on the surface, which is why the chart always
+   ships a legend and a table view.                                          */
+.viz-root {
+  --viz-cold:     #2a78d6;
+  --viz-warm:     #eda100;
+  --viz-hot:      #e34948;
+  --viz-priority: #4a3aa7;
+  --viz-other:    #9ca3af;
+  --viz-grid:     #e6e6e3;
+  /* Channel brand hues, stepped to stay apart. The requested Gmail red and
+     Instagram pink were indistinguishable (delta-E 8.4, below the 15 floor even
+     with full colour vision), so Instagram takes the magenta stop of its own
+     gradient and the red is lightened; WhatsApp green is darkened away from it.
+     This set passes every check in light mode, all pairs. Every slice is also
+     labelled outright, so colour never carries the meaning by itself. */
+  --viz-ch-whatsapp:  #0e7c42;
+  --viz-ch-facebook:  #1877f2;
+  --viz-ch-instagram: #c13584;
+  --viz-ch-email:     #f26d5b;
+  /* Won vs lost. Green-vs-red is the obvious pairing and the wrong one: it
+     measures delta-E 4.1 for deuteranopia, i.e. the same colour to red-green
+     colour blindness. Blue-vs-red is the palette's diverging pair and clears
+     every gate in both modes. */
+  --viz-won:          #2a78d6;
+  --viz-lost:         #e34948;
+}
+.dark .viz-root {
+  --viz-cold:     #3987e5;
+  --viz-warm:     #c98500;
+  --viz-hot:      #cf4444;
+  --viz-priority: #9085e9;
+  --viz-other:    #6b7280;
+  --viz-grid:     #2c2c2a;
+  /* Dark: same hues, red stepped into the dark band. Green and red cannot both
+     be brand-accurate AND separable for red-green colour blindness in this
+     narrow band — the slice labels are what carry identity there. */
+  --viz-ch-whatsapp:  #17a05a;
+  --viz-ch-facebook:  #3e92f5;
+  --viz-ch-instagram: #ce5c9c;
+  --viz-ch-email:     #e96652;
+  --viz-won:          #3987e5;
+  --viz-lost:         #cf4444;
+}

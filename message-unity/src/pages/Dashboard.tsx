@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { ArrowRight, TrendingUp, Users, MessageSquare, CheckCircle2 } from "lucide-react";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Avatar } from "@/components/Avatar";
+import LeadsTimeline from "@/components/LeadsTimeline";
+import ClosedWonByChannel from "@/components/ClosedWonByChannel";
 import { Channel, channelMeta } from "@/data/mockLeads";
 import { formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -96,6 +98,12 @@ export default function Dashboard() {
             </div>
           ))}
         </section>
+
+        {/* Lead history — how leads arrived over time and how many converted */}
+        <LeadsTimeline />
+
+        {/* Which channels actually close, one year at a time */}
+        <ClosedWonByChannel />
 
         {/* Main content — 2 column on lg */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

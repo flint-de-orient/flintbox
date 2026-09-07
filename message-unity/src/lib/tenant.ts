@@ -30,6 +30,12 @@ export type TenantConfig = {
    */
   whatsappWebhook?: string;
   /**
+   * What a converted lead is called here. Nawjan registers students; the
+   * property tenants book site visits. Same measurement either way — a lead
+   * that reached the tenant's own goal — so only the wording differs.
+   */
+  conversion: { label: string; description: string; column: string };
+  /**
    * Branding for the PUBLIC booking page. Nothing here is shared between
    * tenants: a claim like "500+ Properties" belongs to the company that can
    * make it, so anything not configured is simply not rendered.
@@ -53,6 +59,11 @@ const TENANTS: Record<string, TenantConfig> = {
     bookingPath: "/schedule",
     projects: [],
     whatsappWebhook: "https://nawjan.flintdeorient.in/webhook/wp",
+    conversion: {
+      label: "Register Leads",
+      description: "Admission applications received",
+      column: "Registered",
+    },
   },
   easymakan: {
     slug: "easymakan",
@@ -61,6 +72,11 @@ const TENANTS: Record<string, TenantConfig> = {
     bookingPath: "/easymakan-schedule",
     projects: ["4th Avenue", "Aponjon", "Green Vista", "Vivid Vista"],
     whatsappWebhook: "https://n8n.flintdeorient.in/webhook/whatsapp",
+    conversion: {
+      label: "Site visits booked",
+      description: "Site visit bookings received",
+      column: "Booked",
+    },
     booking: {
       wordmark: ["EASY ", "MAKAN"],
       tagline: "Find Your Dream Property With Ease",
@@ -76,6 +92,11 @@ const TENANTS: Record<string, TenantConfig> = {
     // No projects configured yet, so the project field accepts free text.
     projects: [],
     whatsappWebhook: "https://ledgeritn8n.flintdeorient.in/webhook/ledgerit",
+    conversion: {
+      label: "Site visits booked",
+      description: "Site visit bookings received",
+      column: "Booked",
+    },
     booking: {
       wordmark: ["LEDGER", "IT"],
       tagline: "Book Your Site Visit With Ease",
@@ -97,7 +118,10 @@ export function currentTenantSlug(): string {
  * default interface and no per-tenant endpoints — never another tenant's.
  */
 export function tenantConfig(slug: string = currentTenantSlug()): TenantConfig {
-  return TENANTS[slug] ?? { slug, name: slug, siteVisit: false, projects: [] };
+  return TENANTS[slug] ?? {
+    slug, name: slug, siteVisit: false, projects: [],
+    conversion: { label: "Conversions", description: "Leads that converted", column: "Converted" },
+  };
 }
 
 /** Does this tenant get the property / site-visit interface? */
