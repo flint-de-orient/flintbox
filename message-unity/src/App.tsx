@@ -31,8 +31,25 @@ import AboutPage from "./pages/About";
 import CustomersPage from "./pages/Customers";
 import ContactPage from "./pages/Contact";
 import SignInPage from "./pages/SignIn";
+import AppointmentSetting from "./pages/AppointmentSetting";
+import DoctorAppointments from "./pages/DoctorAppointments";
+import DoctorDashboard from "./pages/DoctorDashboard";
+import DoctorSchedule from "./pages/DoctorSchedule";
+import AdminClients from "./pages/AdminClients";
+import { isMedicalTenant, isPlatformTenant } from "@/lib/tenant";
 
 const queryClient = new QueryClient();
+
+// The clinic tenant runs a different interface on the SAME three routes:
+// Appointment Setting in place of Leads Box, the appointments list in place of
+// Register Leads, and an appointments dashboard. The tenant is read at render
+// time, so every other tenant keeps exactly the screens it had.
+// FlintBox's own tenant lands on the client list instead of a leads dashboard,
+// since it owns no leads of its own.
+const DashboardRoute = () =>
+  isPlatformTenant() ? <AdminClients /> : isMedicalTenant() ? <DoctorDashboard /> : <Dashboard />;
+const LeadsRoute     = () => (isMedicalTenant() ? <AppointmentSetting /> : <LeadsBox />);
+const BookingsRoute  = () => (isMedicalTenant() ? <DoctorAppointments /> : <ScheduleLeads />);
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return localStorage.getItem("auth") ? <>{children}</> : <Navigate to="/signin" replace />;
@@ -69,17 +86,22 @@ const App = () => (
                 fixes which tenant the booking is filed under. */}
             <Route path="/easymakan-schedule" element={<EasymakanSchedule tenantSlug="easymakan" />} />
             <Route path="/ledgerit-schedule"  element={<EasymakanSchedule tenantSlug="ledgerit" />} />
+            {/* Public patient booking form — picks a chamber, then a time slot. */}
+            <Route path="/doctor-schedule"    element={<DoctorSchedule />} />
 
             {/* Protected app routes */}
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               {/* Admin only */}
-              <Route path="/dashboard"      element={<AdminRoute><Dashboard /></AdminRoute>} />
-              <Route path="/leads"          element={<AdminRoute><LeadsBox /></AdminRoute>} />
+              <Route path="/dashboard"      element={<AdminRoute><DashboardRoute /></AdminRoute>} />
+              <Route path="/leads"          element={<AdminRoute><LeadsRoute /></AdminRoute>} />
               <Route path="/leads/facebook" element={<AdminRoute><FacebookLeads /></AdminRoute>} />
               <Route path="/leads/whatsapp" element={<AdminRoute><WhatsAppLeads /></AdminRoute>} />
               <Route path="/leads/email"    element={<AdminRoute><EmailLeads /></AdminRoute>} />
               <Route path="/leads/instagram" element={<AdminRoute><InstagramLeads /></AdminRoute>} />
-              <Route path="/schedule-leads" element={<AdminRoute><ScheduleLeads /></AdminRoute>} />
+              <Route path="/schedule-leads" element={<AdminRoute><BookingsRoute /></AdminRoute>} />
+              {/* Platform panel — the guard on /admin/clients is what actually
+                  enforces this; the route only decides what renders. */}
+              <Route path="/clients"        element={<AdminRoute><AdminClients /></AdminRoute>} />
 
               {/* Shared — employee sees filtered version */}
               <Route path="/inbox"          element={<Inbox />} />

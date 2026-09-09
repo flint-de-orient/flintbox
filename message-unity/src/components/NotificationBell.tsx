@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, Phone, CalendarCheck, X } from "lucide-react";
+import { Bell, Phone, CalendarCheck, Stethoscope, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   isReminderDue, isVisitDue, formatClock, REMINDER_LEAD_MS, VISIT_REMINDER_HOUR,
 } from "@/lib/time";
+import { tenantConfig } from "@/lib/tenant";
 
 const API = "/api-backend";
 const POLL_MS = 60_000;   // fallback refetch; the socket normally gets there first
@@ -88,6 +89,9 @@ export function NotificationBell() {
   // its window opens.
   const [now, setNow] = useState(() => new Date());
   const [dismissed, setDismissed] = useState<Record<string, number>>(loadDismissed);
+  // A booking is a site visit for the property tenants and an appointment for
+  // the clinic. Same record, same reminder window — only the wording differs.
+  const tenant = tenantConfig();
 
   const fetchAll = useCallback(async () => {
     const [cb, sv] = await Promise.allSettled([
@@ -259,11 +263,13 @@ export function NotificationBell() {
                     className="flex w-full gap-2.5 py-2.5 pl-3 pr-9 text-left transition-colors hover:bg-muted/50"
                   >
                     <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400">
-                      <CalendarCheck className="h-3.5 w-3.5" />
+                      {tenant.medical
+                        ? <Stethoscope className="h-3.5 w-3.5" />
+                        : <CalendarCheck className="h-3.5 w-3.5" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm">
-                        Site visit today
+                        {tenant.medical ? "Appointment today" : "Site visit today"}
                         {item.data.visit_time && <> at <span className="font-semibold">{item.data.visit_time}</span></>}
                       </span>
                       <span className="block truncate text-xs font-medium">{item.data.name}</span>

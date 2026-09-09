@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Inbox as InboxIcon,
+  Building2,
   Users,
   Settings as SettingsIcon,
   Search,
@@ -9,8 +10,9 @@ import {
   Menu,
   BookOpen,
   CalendarDays,
+  Stethoscope,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
@@ -18,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Badge } from "@/components/ui/badge";
-import { tenantConfig } from "@/lib/tenant";
+import { tenantConfig, bookingUrl } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 
 const adminNav = [
@@ -30,9 +32,23 @@ const adminNav = [
   { to: "/schedule-leads", label: "Register Leads",  icon: CalendarDays },
 ];
 
+// What the clinic tenant calls two of the shared admin routes. The routes are
+// unchanged — only the label and icon differ, and only for that tenant.
+const MEDICAL_NAV: Record<string, { label: string; icon: typeof BookOpen }> = {
+  "/leads":          { label: "Appointment Setting",  icon: Stethoscope },
+  "/schedule-leads": { label: "Register Appointment", icon: CalendarDays },
+};
+
 const employeeNav = [
   { to: "/inbox",    label: "My Conversations", icon: InboxIcon },
   { to: "/contacts", label: "My Leads",         icon: Users },
+];
+
+// FlintBox's own tenant manages clients and owns no leads or messages, so it
+// gets these two instead of the inbox/leads nav, which would render empty.
+const platformNav = [
+  { to: "/clients",  label: "Clients",  icon: Building2 },
+  { to: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
 const channelNav = [
@@ -41,6 +57,120 @@ const channelNav = [
   { to: "/inbox/instagram", label: "Instagram", channel: "instagram" as const, countUrl: "/api-backend/insta/conversations" },
   { to: "/inbox/email",     label: "Email",     channel: "email"     as const, countUrl: "/api-backend/conversations" },
 ];
+
+interface SearchBooking {
+  _id: string;
+  name: string;
+  phone?: string;
+  chamber?: string;
+  project?: string;
+  visit_date?: string;
+  visit_time?: string;
+}
+
+// Clinic tenant only: live header search over appointment bookings (patient
+// name / phone / chamber). Picking a result jumps to the bookings page,
+// pre-filtered to that patient.
+function PatientSearch() {
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<SearchBooking[]>([]);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const loadedRef = useRef(false);
+
+  // Load bookings once, the first time the field is focused.
+  const load = () => {
+    if (loadedRef.current) return;
+    loadedRef.current = true;
+    fetch("/api-backend/api/schedule")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setItems(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  };
+
+  // Close the dropdown when clicking outside.
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const term = q.trim().toLowerCase();
+  const results = term
+    ? items
+        .filter((b) =>
+          [b.name, b.phone, b.chamber, b.project]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(term)),
+        )
+        .slice(0, 6)
+    : [];
+
+  const go = (name?: string) => {
+    navigate(`/schedule-leads${name ? `?q=${encodeURIComponent(name)}` : ""}`);
+    setQ("");
+    setOpen(false);
+  };
+
+  return (
+    <div ref={boxRef} className="relative hidden max-w-md flex-1 sm:block">
+      <Search
+        className="pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
+        style={{ left: 12, width: 16, height: 16 }}
+      />
+      <Input
+        type="search"
+        value={q}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+        onFocus={() => { load(); setOpen(true); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && term) go(q.trim()); }}
+        placeholder="Search patients, mobile, chamber…"
+        className="h-10 rounded-md border-border text-sm text-neutral-900 placeholder:text-neutral-500 focus-visible:ring-2"
+        style={{ backgroundColor: "#F8FAFC", paddingLeft: 36, paddingRight: 14 }}
+      />
+
+      {open && term && (
+        <div className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+          {results.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+              No patients match “{q.trim()}”.
+            </p>
+          ) : (
+            <ul className="max-h-80 overflow-y-auto py-1">
+              {results.map((b) => (
+                <li key={b._id}>
+                  <button
+                    onClick={() => go(b.name)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60"
+                  >
+                    <Avatar name={b.name} size={32} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{b.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[b.chamber, b.visit_date, b.phone].filter(Boolean).join(" · ") || "—"}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              ))}
+              <li className="border-t border-border">
+                <button
+                  onClick={() => go(q.trim())}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-xs font-semibold text-emerald-600 transition-colors hover:bg-muted/60"
+                >
+                  <Search className="h-3.5 w-3.5" /> See all results for “{q.trim()}”
+                </button>
+              </li>
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
@@ -53,7 +183,7 @@ export default function AppLayout() {
   const userId   = localStorage.getItem("userId") ?? "";
   const isAdmin  = userRole === "Admin";
   const tenant = tenantConfig();
-  const mainNav  = isAdmin ? adminNav : employeeNav;
+  const mainNav = tenant.platform ? platformNav : isAdmin ? adminNav : employeeNav;
 
   const fetchProfile = () => {
     fetch("/api-backend/profile")
@@ -68,6 +198,8 @@ export default function AppLayout() {
   };
 
   const fetchChannelCounts = () => {
+    // The platform tenant shows no channel nav, so there is nothing to count.
+    if (tenant.platform) return;
     if (isAdmin) {
       // Admin: total deduped conversations per channel
       channelNav.forEach((ch) => {
@@ -127,7 +259,11 @@ export default function AppLayout() {
 
       <div className="flex-1 space-y-6 overflow-y-auto px-3 scrollbar-thin">
         <nav className="space-y-1">
-          {mainNav.map((item) => (
+          {mainNav.map((item) => {
+            // The clinic tenant calls two of the shared routes something else.
+            const medicalItem = tenant.medical ? MEDICAL_NAV[item.to] : undefined;
+            const Icon = medicalItem?.icon ?? item.icon;
+            return (
             <NavLink
               key={item.to}
               to={item.to}
@@ -143,19 +279,22 @@ export default function AppLayout() {
               }
               style={({ isActive }) => isActive ? { backgroundColor: "#10B981" } : {}}
             >
-              <item.icon className="h-4 w-4" />
-              {item.to === "/schedule-leads" && tenant.siteVisit
+              <Icon className="h-4 w-4" />
+              {medicalItem
+                ? medicalItem.label
+                : item.to === "/schedule-leads" && tenant.siteVisit
                 ? "Schedule Booking"
                 : item.to === "/leads" && tenant.siteVisit
                 ? "Listings"
                 : item.label}
             </NavLink>
-          ))}
+            );
+          })}
 
-          {isAdmin && (
+          {isAdmin && !tenant.platform && (
             <button
               onClick={() => {
-                window.open(tenantConfig().bookingPath ?? "/schedule", "_blank");
+                window.open(bookingUrl(), "_blank");
                 setOpen(false);
               }}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -166,8 +305,8 @@ export default function AppLayout() {
           )}
         </nav>
 
-        {/* Channel sub-nav */}
-        <div>
+        {/* Channel sub-nav — the platform tenant has no channels of its own. */}
+        <div hidden={tenant.platform}>
           <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Channels
           </p>
@@ -270,20 +409,24 @@ export default function AppLayout() {
             <Menu className="h-5 w-5" />
           </Button>
 
-          <div className="relative hidden max-w-md flex-1 sm:block">
-            <Search
-              className="pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground"
-              style={{ left: 12, width: 16, height: 16 }}
-            />
-            <Input
-              type="search"
-              placeholder="Search leads, messages, tags…"
-              // The field keeps its light background in dark mode, so the text and
-              // placeholder are pinned dark rather than inheriting the theme's white.
-              className="h-10 rounded-md border-border text-sm text-neutral-900 placeholder:text-neutral-500 focus-visible:ring-2"
-              style={{ backgroundColor: "#F8FAFC", paddingLeft: 36, paddingRight: 14 }}
-            />
-          </div>
+          {tenant.medical ? (
+            <PatientSearch />
+          ) : (
+            <div className="relative hidden max-w-md flex-1 sm:block">
+              <Search
+                className="pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground"
+                style={{ left: 12, width: 16, height: 16 }}
+              />
+              <Input
+                type="search"
+                placeholder="Search leads, messages, tags…"
+                // The field keeps its light background in dark mode, so the text and
+                // placeholder are pinned dark rather than inheriting the theme's white.
+                className="h-10 rounded-md border-border text-sm text-neutral-900 placeholder:text-neutral-500 focus-visible:ring-2"
+                style={{ backgroundColor: "#F8FAFC", paddingLeft: 36, paddingRight: 14 }}
+              />
+            </div>
+          )}
 
           <div className="ml-auto flex items-center gap-1">
             <NotificationBell />

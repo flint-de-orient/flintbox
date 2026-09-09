@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { Search, Download, Phone, Mail, MessageSquare, Clock } from "lucide-react";
+import { Search, Download, FileSpreadsheet, Phone, Mail, MessageSquare, Clock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { ChannelIcon } from "@/components/ChannelIcon";
@@ -302,6 +302,8 @@ export default function Contacts() {
   const [active, setActive]     = useState<Channel | "all">("all");
   const [dateFilter, setDateFilter] = useState<DateFilter>("newest");
   const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
+  // Guards the Excel button while SheetJS is being fetched on first use.
+  const [exporting, setExporting] = useState(false);
   const [followUp, setFollowUp] = useState<Record<string, { status: string; notes: NoteEntry[] }>>({});
   const [modal, setModal] = useState<{ contact: UnifiedContact; status: string } | null>(null);
   const [contacts, setContacts] = useState<UnifiedContact[]>([]);
@@ -520,28 +522,70 @@ export default function Contacts() {
     // when lead scores finish loading after the contacts.
   }, [contacts, query, active, isAdmin, assignments, userId, dateFilter, leadFilter, scoreFor]);
 
-  const exportCSV = () => {
-    const rows = [
-      ["Name", "Handle", "Channel", "Status", "Lead", "Score", "Intent level", "Next best action", "Assigned", "Last activity"],
-      ...filtered.map((l) => {
-        const s = scoreFor(l);
-        return [
-          l.name, l.handle, l.channel, l.status,
-          s ? LEAD_LABEL[s.temperature] ?? s.temperature : "",
-          s ? String(s.lead_score) : "",
-          s?.intent_level ?? "",
-          s?.next_best_action ?? "",
-          assignedNames[l.id] ?? "", l.lastMessageAt,
-        ];
-      }),
-    ];
-    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement("a");
-    a.href = url; a.download = `flintbox-contacts-${Date.now()}.csv`; a.click();
+  const EXPORT_HEADERS = [
+    "Name", "Handle", "Channel", "Status", "Lead", "Score",
+    "Intent level", "Next best action", "Assigned", "Last activity",
+  ];
+
+  // Whatever the filters currently show, in the order they are shown. Score is
+  // left as a number so Excel can sort and total it; the CSV writer stringifies
+  // everything on its way out anyway.
+  const exportRows = () =>
+    filtered.map((l) => {
+      const s = scoreFor(l);
+      return [
+        l.name, l.handle, l.channel, l.status,
+        s ? LEAD_LABEL[s.temperature] ?? s.temperature : "",
+        s ? s.lead_score : "",
+        s?.intent_level ?? "",
+        s?.next_best_action ?? "",
+        assignedNames[l.id] ?? "", l.lastMessageAt,
+      ];
+    });
+
+  const download = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const exportCSV = () => {
+    const rows = [EXPORT_HEADERS, ...exportRows()];
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    download(new Blob([csv], { type: "text/csv" }), `flintbox-contacts-${Date.now()}.csv`);
     toast.success("Contacts exported");
+  };
+
+  // SheetJS is ~400KB, so it is pulled in only when someone actually exports —
+  // it never lands in the main bundle.
+  const exportExcel = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const XLSX = await import("xlsx");
+      const sheet = XLSX.utils.aoa_to_sheet([EXPORT_HEADERS, ...exportRows()]);
+      // Without explicit widths every column opens collapsed to ~8 characters.
+      sheet["!cols"] = [
+        { wch: 24 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 10 },
+        { wch: 8 }, { wch: 14 }, { wch: 34 }, { wch: 18 }, { wch: 22 },
+      ];
+      sheet["!autofilter"] = { ref: XLSX.utils.encode_range({
+        s: { r: 0, c: 0 }, e: { r: filtered.length, c: EXPORT_HEADERS.length - 1 },
+      }) };
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "Contacts");
+      const buf = XLSX.write(book, { bookType: "xlsx", type: "array" });
+      download(
+        new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+        `flintbox-contacts-${Date.now()}.xlsx`,
+      );
+      toast.success(`Exported ${filtered.length} contact${filtered.length === 1 ? "" : "s"} to Excel`);
+    } catch {
+      toast.error("Could not build the Excel file");
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -577,6 +621,15 @@ export default function Contacts() {
           </select>
           <Button onClick={exportCSV} variant="outline" className="w-full gap-2 rounded-md border-border hover:bg-neutral-100 sm:w-auto">
             <Download className="h-4 w-4" /> Export CSV
+          </Button>
+          <Button
+            onClick={exportExcel}
+            disabled={exporting}
+            variant="outline"
+            className="w-full gap-2 rounded-md border-border hover:bg-neutral-100 sm:w-auto"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            {exporting ? "Exporting…" : "Export Excel"}
           </Button>
         </div>
       </div>

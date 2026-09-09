@@ -20,6 +20,20 @@ export type TenantConfig = {
    * Everything else keeps the original multi-channel lead interface.
    */
   siteVisit: boolean;
+  /**
+   * The clinic interface — Appointment Setting instead of Leads Box, Register
+   * Appointment instead of Register Leads, an appointments dashboard, and a
+   * public patient booking form that picks a chamber and a time slot.
+   * Mutually exclusive with siteVisit in practice; everything else keeps the
+   * original multi-channel lead interface.
+   */
+  medical?: boolean;
+  /**
+   * FlintBox's own tenant, not a client. It owns no leads or messages, so it
+   * gets the platform panel — a cross-tenant view of every client — instead of
+   * the inbox/leads interface, which would render empty for it.
+   */
+  platform?: boolean;
   /** Public booking form for this tenant, opened from the sidebar. */
   bookingPath?: string;
   /** Projects offered on the booking form. Empty means free-text entry. */
@@ -104,27 +118,157 @@ const TENANTS: Record<string, TenantConfig> = {
       // claims are not reusable copy.
     },
   },
+  admin: {
+    slug: "admin",
+    name: "FlintBox Admin",
+    siteVisit: false,
+    platform: true,
+    projects: [],
+    conversion: {
+      label: "Clients",
+      description: "Client accounts on FlintBox",
+      column: "Active",
+    },
+  },
+  doctor: {
+    slug: "doctor",
+    name: "Doctor",
+    siteVisit: false,
+    medical: true,
+    bookingPath: "/doctor-schedule",
+    // Chambers come from the doctor's own Appointment Setting page, not from a
+    // fixed list here, so nothing needs configuring per clinic.
+    projects: [],
+    conversion: {
+      label: "Appointments booked",
+      description: "Patient appointments received",
+      column: "Booked",
+    },
+    booking: {
+      wordmark: ["Dr. John ", "Doe"],
+      tagline: "MBBS, MD – Medicine",
+      badge: "Trusted Healthcare",
+    },
+  },
 };
 
 export const DEFAULT_TENANT = "nawjan";
+
+/**
+ * The three interfaces a client can be sold, keyed by the `category` stored on
+ * the tenant record. Clients created from the admin panel are NOT listed in
+ * TENANTS above — they aren't known at build time — so their whole interface
+ * comes from here. The entries above act as per-client overrides on top.
+ */
+export type TenantCategory = "doctor" | "realestate" | "college" | "platform";
+
+const CATEGORY_PRESETS: Record<TenantCategory, Omit<TenantConfig, "slug" | "name">> = {
+  doctor: {
+    siteVisit: false,
+    medical: true,
+    bookingPath: "/doctor-schedule",
+    projects: [],
+    conversion: {
+      label: "Appointments booked",
+      description: "Patient appointments received",
+      column: "Booked",
+    },
+  },
+  realestate: {
+    siteVisit: true,
+    bookingPath: "/easymakan-schedule",
+    // Free-text project entry until the client supplies its own list.
+    projects: [],
+    conversion: {
+      label: "Site visits booked",
+      description: "Site visit bookings received",
+      column: "Booked",
+    },
+  },
+  college: {
+    siteVisit: false,
+    bookingPath: "/schedule",
+    projects: [],
+    conversion: {
+      label: "Register Leads",
+      description: "Admission applications received",
+      column: "Registered",
+    },
+  },
+  platform: {
+    siteVisit: false,
+    platform: true,
+    projects: [],
+    conversion: {
+      label: "Clients",
+      description: "Client accounts on FlintBox",
+      column: "Active",
+    },
+  },
+};
+
+const isCategory = (v: string): v is TenantCategory =>
+  v === "doctor" || v === "realestate" || v === "college" || v === "platform";
 
 /** Slug of the logged-in tenant, as stored at login. */
 export function currentTenantSlug(): string {
   return localStorage.getItem("tenantSlug") || DEFAULT_TENANT;
 }
 
+/** Category of the logged-in tenant, as stored at login. */
+export function currentTenantCategory(): TenantCategory {
+  const v = localStorage.getItem("tenantCategory") || "";
+  return isCategory(v) ? v : "college";
+}
+
 /**
- * Config for a tenant. An unknown slug falls back to a plain tenant with the
- * default interface and no per-tenant endpoints — never another tenant's.
+ * Config for a tenant.
+ *
+ * A slug listed in TENANTS wins outright, so the founding clients keep exactly
+ * the interface they already had. Anything else — every client created from the
+ * admin panel — is built from its category preset. An unrecognised category
+ * lands on the plain lead interface, never another tenant's.
  */
-export function tenantConfig(slug: string = currentTenantSlug()): TenantConfig {
-  return TENANTS[slug] ?? {
-    slug, name: slug, siteVisit: false, projects: [],
-    conversion: { label: "Conversions", description: "Leads that converted", column: "Converted" },
+export function tenantConfig(
+  slug: string = currentTenantSlug(),
+  category: TenantCategory = currentTenantCategory(),
+): TenantConfig {
+  const known = TENANTS[slug];
+  if (known) return known;
+  return {
+    slug,
+    name: slug,
+    ...CATEGORY_PRESETS[isCategory(category) ? category : "college"],
   };
 }
 
 /** Does this tenant get the property / site-visit interface? */
 export function isSiteVisitTenant(slug?: string): boolean {
   return tenantConfig(slug).siteVisit;
+}
+
+/** Does this tenant get the clinic / appointment interface? */
+export function isMedicalTenant(slug?: string): boolean {
+  return !!tenantConfig(slug).medical;
+}
+
+/** Is this FlintBox's own tenant, which manages every other client? */
+export function isPlatformTenant(slug?: string): boolean {
+  return !!tenantConfig(slug).platform;
+}
+
+/**
+ * Public booking link for a tenant.
+ *
+ * The founding clients each have a route that already fixes which tenant a
+ * booking is filed under, so their links carry no parameter and keep working
+ * exactly as before. Every client created from the admin panel SHARES a route
+ * with the others in its category, so its link must name the tenant.
+ */
+export function bookingUrl(
+  slug: string = currentTenantSlug(),
+  category: TenantCategory = currentTenantCategory(),
+): string {
+  const path = tenantConfig(slug, category).bookingPath ?? "/schedule";
+  return TENANTS[slug] ? path : `${path}?tenant=${encodeURIComponent(slug)}`;
 }

@@ -70,7 +70,12 @@ function Field({
   );
 }
 
-export default function EasymakanSchedule({ tenantSlug = "easymakan" }: { tenantSlug?: string }) {
+export default function EasymakanSchedule({ tenantSlug: fixedSlug = "easymakan" }: { tenantSlug?: string }) {
+  // ?tenant=<slug> lets this one route serve every real-estate client created
+  // from the admin panel. The prop still fixes the tenant for the original
+  // /easymakan-schedule and /ledgerit-schedule links, which carry no parameter.
+  const tenantSlug =
+    new URLSearchParams(window.location.search).get("tenant")?.trim().toLowerCase() || fixedSlug;
   // Public form: nobody is logged in, so the tenant comes from the route this
   // visitor opened, never from stored session data. The booking is filed under
   // exactly that tenant and is invisible to every other one.

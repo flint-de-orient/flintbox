@@ -10,6 +10,8 @@ const ADMIN_SEED = {
   nawjan:    { name: "Sayantan Dhara",  email: "sayantand652@gmail.com", password: "123456" },
   easymakan: { name: "Easymakan Admin", email: "admin@easymakan.com",    password: "123456" },
   ledgerit:  { name: "Ledgerit Admin",  email: "admin@ledgerit.in",     password: "ledgerit@123" },
+  doctor:    { name: "Doctor Admin",    email: "admin@doctor.com",      password: "123456" },
+  admin:     { name: "FlintBox Admin",  email: "flintbox@gmail.com",    password: "Flint@321" },
 };
 
 // Ensure every tenant that has a seed entry owns an Admin. Each check/create runs
@@ -81,6 +83,9 @@ const login = async (req, res) => {
         avatarUrl:   user.avatarUrl || "",
         tenant_id:   String(user.tenant_id),
         tenant_slug: tenant ? tenant.slug : "",
+        // Decides which interface the client sees. Sent at login so a tenant
+        // created from the admin panel gets the right screens with no rebuild.
+        tenant_category: tenant ? tenant.category || "college" : "college",
       },
     });
   } catch (err) {

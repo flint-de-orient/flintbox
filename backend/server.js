@@ -22,6 +22,7 @@ const demoRouter          = require("./routes/demo");
 const unitStatusRouter    = require("./routes/unitStatus");
 const toggledNumbersRouter = require("./routes/toggledNumbers");
 const leadScoresRouter     = require("./routes/leadScores");
+const adminRouter          = require("./routes/admin");
 const { seedTenants }     = require("./config/seedTenants");
 const { seedAdmins }      = require("./controllers/profileController");
 const { seedToggledNumbers } = require("./config/seedToggledNumbers");
@@ -58,6 +59,8 @@ app.use("/demo-request",   demoRouter);
 app.use("/unit-status",    unitStatusRouter);
 app.use("/toggled-numbers", toggledNumbersRouter);
 app.use("/lead-scores",     leadScoresRouter);
+// Platform panel — cross-tenant, guarded by requirePlatformAdmin inside.
+app.use("/admin",           adminRouter);
 
 // 404
 app.use((req, res) => res.status(404).json({ error: `Route ${req.method} ${req.url} not found` }));

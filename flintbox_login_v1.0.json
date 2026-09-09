@@ -1,0 +1,7 @@
+{
+  "type": "sms_template_version",
+  "template_name": "flintbox_login",
+  "message_type": "NORMAL",
+  "version": "v1.0",
+  "template": "##OTP## is your Flintbox Login Password. For security, do not share it. OTP is valid for 10 minutes only.\n-- Team Flintbox by Flint De Orient"
+}

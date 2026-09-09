@@ -5,6 +5,18 @@ const tenantSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, trim: true, lowercase: true, unique: true },
 
+    // Which interface this client gets. This is the ONE source of truth for the
+    // UI variant: the front end reads it at login, so a client created from the
+    // admin panel gets the right screens without any code change. (Before this
+    // existed the variant was hardcoded per slug, which only worked for tenants
+    // known at build time.) "platform" is FlintBox's own admin tenant.
+    category: {
+      type: String,
+      enum: ["doctor", "realestate", "college", "platform"],
+      default: "college",
+      index: true,
+    },
+
     // ── Channel identity → tenant mapping (used by inbound n8n webhooks) ──
     // These are the REAL Meta business identifiers for each tenant. They are how
     // an inbound message is mapped to a tenant WITHOUT trusting any client field.

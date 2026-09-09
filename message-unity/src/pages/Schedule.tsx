@@ -134,8 +134,10 @@ export default function Schedule() {
   // This is Nawjan Institute of Nursing's PUBLIC admission page. It tells the
   // backend which tenant the application belongs to via tenant_slug, so the entry
   // is saved with that tenant_id and only shows in Nawjan's Schedule Leads.
-  // (Other clients get their own page/route — not this one.)
-  const TENANT_SLUG = "nawjan";
+  // ?tenant=<slug> lets this one route serve every college-category client
+  // created from the admin panel; with no parameter it stays Nawjan's form.
+  const TENANT_SLUG =
+    new URLSearchParams(window.location.search).get("tenant")?.trim().toLowerCase() || "nawjan";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

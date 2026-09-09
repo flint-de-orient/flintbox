@@ -17,6 +17,9 @@ const scheduleSchema = new mongoose.Schema(
     visit_date:    { type: String, default: "" }, // easymakan site-visit booking
     visit_time:    { type: String, default: "" },
     project:       { type: String, default: "" }, // easymakan project of interest
+    // doctor tenant: the chamber/clinic the appointment is booked at. Empty for
+    // every other tenant, which is what keeps the slot lookups below tenant-safe.
+    chamber:       { type: String, default: "" },
     // easymakan site-visit follow-up: has the visit actually happened?
     status:        { type: String, enum: ["Pending", "Completed"], default: "Pending" },
   },
