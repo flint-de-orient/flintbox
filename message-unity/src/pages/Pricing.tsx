@@ -5,27 +5,28 @@ import { SiteShell } from "@/components/site/SiteShell";
 /**
  * Pricing, ported from the standalone flintbox-pricing mock.
  *
- * The plan grid keeps that mock's own dark palette and Sora headings rather than
- * the site's theme tokens, so it renders identically to the approved design in
- * both light and dark mode. Everything is scoped under `.fb-pricing` so none of
- * it leaks into the rest of the site. The FAQ block below is unchanged.
+ * The mock's layout and Sora headings are kept, but its colours are not: surfaces
+ * and text come from the site's theme tokens, and the mock's orange accent is
+ * replaced by the FlintBox green, so the section belongs to the rest of the site
+ * in both light and dark mode. Everything is scoped under `.fb-pricing` so none
+ * of it leaks out. The FAQ block below is unchanged.
  */
 
 const CSS = `
 .fb-pricing{
   /* Surfaces, text and borders come from the site's own theme tokens, so this
      section is light by default and turns dark with the rest of the app — no
-     seam against the header or the FAQ below in either mode. Only the orange
+     seam against the header or the FAQ below in either mode. Only the brand
      accent is the pricing design's own, and it reads on both grounds. */
   --surface:hsl(var(--card));
   --hairline:hsl(var(--border));
   --text:hsl(var(--foreground));
   --text-2:hsl(var(--muted-foreground));
   --text-3:hsl(var(--muted-foreground) / .75);
-  --accent:#ff6a2b;
-  --accent-tint:rgba(255,106,43,.10);
+  --accent:#10B981;
+  --accent-tint:rgba(16,185,129,.10);
   /* Deep enough to stay legible on a white card; lightened for dark below. */
-  --accent-text:#c2410c;
+  --accent-text:#047857;
   --radius-sm:6px;
   --radius-md:10px;
   background:hsl(var(--background));
@@ -36,7 +37,7 @@ const CSS = `
   -webkit-font-smoothing:antialiased;
 }
 .dark .fb-pricing{
-  --accent-text:#ffb494;
+  --accent-text:#6ee7b7;
 }
 .fb-pricing .wrap{max-width:1060px;margin:0 auto;padding:72px 24px 96px}
 
@@ -84,15 +85,15 @@ const CSS = `
   display:flex;flex-direction:column;
 }
 .fb-pricing .plan.featured{
-  /* A faint orange wash over the card tint, so the highlighted plan lifts off
+  /* A faint brand-green wash over the card tint, so the highlighted plan lifts off
      the row on a white ground as well as a dark one. */
-  background:linear-gradient(rgba(255,106,43,.05),rgba(255,106,43,.05)),var(--surface);
+  background:linear-gradient(rgba(16,185,129,.05),rgba(16,185,129,.05)),var(--surface);
   border-color:var(--accent);
   position:relative;
 }
 .fb-pricing .badge{
   position:absolute;top:-11px;left:28px;
-  background:var(--accent);color:#160a04;
+  background:var(--accent);color:#ffffff;
   font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
   padding:3px 10px;border-radius:999px;
 }
@@ -115,8 +116,8 @@ const CSS = `
   margin-bottom:28px;
   transition:background .15s ease,border-color .15s ease;
 }
-.fb-pricing .cta.primary{background:var(--accent);color:#160a04}
-.fb-pricing .cta.primary:hover{background:#ff7d47}
+.fb-pricing .cta.primary{background:var(--accent);color:#ffffff}
+.fb-pricing .cta.primary:hover{background:#34d399}
 .fb-pricing .cta.ghost{border:1px solid var(--hairline);color:var(--text)}
 .fb-pricing .cta.ghost:hover{border-color:var(--text-3)}
 .fb-pricing .cta:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -174,11 +175,11 @@ const CSS = `
 }
 `;
 
-// The orange tick that precedes every feature line.
+// The brand-green tick that precedes every feature line.
 function Tick() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-      <path d="M2.5 7.5L5.5 10.5L11.5 3.5" stroke="#ff6a2b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M2.5 7.5L5.5 10.5L11.5 3.5" stroke="#10B981" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
