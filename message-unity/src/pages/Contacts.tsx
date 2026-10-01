@@ -1,9 +1,12 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { Search, Download, FileSpreadsheet, Phone, Mail, MessageSquare, Clock } from "lucide-react";
+import { Search, FileSpreadsheet, Phone, Mail, MessageSquare, Clock, ChevronDown } from "lucide-react";
+import { FileDownIcon } from "@/components/icons/FileDownIcon";
+import { NotebookIcon } from "@/components/icons/NotebookIcon";
 import { useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/Avatar";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { FollowUpPicker } from "@/components/FollowUpPicker";
+import { PageHeading } from "@/components/layout/PageHeading";
 import { LeadBadge } from "@/components/LeadBadge";
 import { useLeadScores, LEAD_LABEL } from "@/lib/leadScore";
 import { Badge } from "@/components/ui/badge";
@@ -590,20 +593,19 @@ export default function Contacts() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Contacts</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {isAdmin ? "All leads across every channel." : "Your assigned leads."}
-          </p>
-        </div>
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 pt-4 md:px-8">
+      {/* The title sits in the top bar; the controls stay on the page. */}
+      <PageHeading
+        title="Contacts"
+        subtitle={isAdmin ? "All leads across every channel." : "Your assigned leads."}
+      />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <select
             value={leadFilter}
             onChange={(e) => setLeadFilter(e.target.value as LeadFilter)}
             aria-label="Filter contacts by lead temperature"
-            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
+            className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
           >
             {leadFilterOptions.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
@@ -613,22 +615,22 @@ export default function Contacts() {
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as DateFilter)}
             aria-label="Filter contacts by date"
-            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
+            className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
           >
             {dateFilterOptions.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
-          <Button onClick={exportCSV} variant="outline" className="w-full gap-2 rounded-md border-border hover:bg-neutral-100 sm:w-auto">
-            <Download className="h-4 w-4" /> Export CSV
+          <Button onClick={exportCSV} variant="outline" className="h-9 w-full gap-1.5 rounded-md border-border px-3 text-[13px] hover:bg-neutral-100 sm:w-auto">
+            <FileDownIcon className="!h-[15px] !w-[15px]" /> Export CSV
           </Button>
           <Button
             onClick={exportExcel}
             disabled={exporting}
             variant="outline"
-            className="w-full gap-2 rounded-md border-border hover:bg-neutral-100 sm:w-auto"
+            className="h-9 w-full gap-1.5 rounded-md border-border px-3 text-[13px] hover:bg-neutral-100 sm:w-auto"
           >
-            <FileSpreadsheet className="h-4 w-4" />
+            <FileSpreadsheet className="!h-[15px] !w-[15px]" />
             {exporting ? "Exporting…" : "Export Excel"}
           </Button>
         </div>
@@ -719,7 +721,7 @@ export default function Contacts() {
             <col className="w-[16%]" />
             <col className="w-[18%]" />
           </colgroup>
-          <thead className="border-b border-border bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
+          <thead className="border-b border-border bg-secondary/50 text-xs uppercase tracking-wider text-foreground/80">
             <tr>
               <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Name</th>
               <th className="truncate px-2 py-3 text-left font-semibold lg:px-3">Follow up</th>
@@ -744,26 +746,48 @@ export default function Contacts() {
                     </div>
                   </td>
                   <td className="px-3 py-3">
-                    <div className="flex w-full min-w-0 flex-col gap-1.5">
-                      <select
-                        value={fu.status}
-                        onChange={(e) => onSelectStatus(l, e.target.value)}
-                        className={cn("rounded-md border border-border bg-background px-2 py-1.5 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring", statusTextClass(fu.status))}
-                      >
-                        {followUpOptions.map((o) => (
-                          <option key={o.value} value={o.value} className="text-foreground">{o.label}</option>
-                        ))}
-                      </select>
-                      {fu.status !== "not_contacted" && (
-                        <button
-                          type="button"
-                          onClick={() => setModal({ contact: l, status: fu.status })}
-                          className="inline-flex w-fit items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
+                    <div className="flex w-full min-w-0 items-center gap-1.5">
+                      {/* A native select ignores height styling, so the arrow is
+                          drawn here and the box sized freely. Text size is unchanged. */}
+                      <span className="relative inline-flex max-w-full items-center">
+                        <select
+                          value={fu.status}
+                          onChange={(e) => onSelectStatus(l, e.target.value)}
+                          className={cn(
+                            "h-7 w-full min-w-[124px] appearance-none rounded-md border border-border bg-background pl-1.5 pr-[22px] text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring",
+                            statusTextClass(fu.status)
+                          )}
                         >
-                          <MessageSquare className="h-3 w-3" />
-                          {fu.notes.length > 0 ? `${fu.notes.length} note${fu.notes.length > 1 ? "s" : ""}` : "Add note"}
-                        </button>
-                      )}
+                          {followUpOptions.map((o) => (
+                            <option key={o.value} value={o.value} className="text-foreground">{o.label}</option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className={cn(
+                            "pointer-events-none absolute h-[11.7px] w-[11.7px] opacity-70",
+                            // The longer labels sit closer to the arrow, so it is
+                            // nudged left for everything except "Not contacted".
+                            fu.status === "not_contacted" ? "right-1.5" : "right-[9px]"
+                          )}
+                        />
+                      </span>
+                      {fu.status !== "not_contacted" && (() => {
+                        // Icon only, beside the status — the count lives in the tooltip.
+                        const label = fu.notes.length > 0
+                          ? `${fu.notes.length} note${fu.notes.length > 1 ? "s" : ""}`
+                          : "Add note";
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setModal({ contact: l, status: fu.status })}
+                            title={label}
+                            aria-label={label}
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-emerald-600 dark:hover:text-emerald-400"
+                          >
+                            <NotebookIcon className="h-[15px] w-[15px]" />
+                          </button>
+                        );
+                      })()}
                     </div>
                   </td>
                   <td className="px-2 py-3 lg:px-3">
@@ -776,16 +800,21 @@ export default function Contacts() {
                   </td>
                   <td className="px-2 py-3 text-xs lg:px-3">
                     {isAdmin ? (
-                      <select
-                        value={assignments[l.id] ?? ""}
-                        onChange={(e) => handleAssign(l.id, l.channel, e.target.value)}
-                        className="w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-                      >
-                        <option value="">Unassigned</option>
-                        {employees.map((emp) => (
-                          <option key={emp._id} value={emp._id}>{emp.name}</option>
-                        ))}
-                      </select>
+                      <span className="relative inline-flex max-w-full items-center">
+                        {/* Same treatment as the status box: the arrow is drawn
+                            here so the control can be shorter than a native select. */}
+                        <select
+                          value={assignments[l.id] ?? ""}
+                          onChange={(e) => handleAssign(l.id, l.channel, e.target.value)}
+                          className="h-7 w-full min-w-[112px] appearance-none rounded-md border border-border bg-background pl-1.5 pr-[22px] text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          <option value="">Unassigned</option>
+                          {employees.map((emp) => (
+                            <option key={emp._id} value={emp._id}>{emp.name}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-[9px] h-[11.7px] w-[11.7px] opacity-70" />
+                      </span>
                     ) : (
                       <span className="block truncate" title={assignedNames[l.id] ?? ""}>{assignedNames[l.id] ?? <span className="text-muted-foreground">—</span>}</span>
                     )}

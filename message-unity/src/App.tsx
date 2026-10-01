@@ -18,6 +18,9 @@ import EmailInbox from "./pages/EmailInbox";
 import WhatsAppInbox from "./pages/WhatsAppInbox";
 import FacebookInbox from "./pages/FacebookInbox";
 import Contacts from "./pages/Contacts";
+import RealEstateCustomers from "./pages/RealEstateCustomers";
+import Templates from "./pages/Templates";
+import AdminTemplates from "./pages/AdminTemplates";
 import Schedule from "./pages/Schedule";
 import EasymakanSchedule from "./pages/EasymakanSchedule";
 import ScheduleLeads from "./pages/ScheduleLeads";
@@ -102,15 +105,21 @@ const App = () => (
               {/* Platform panel — the guard on /admin/clients is what actually
                   enforces this; the route only decides what renders. */}
               <Route path="/clients"        element={<AdminRoute><AdminClients /></AdminRoute>} />
+              {/* Template verification: the server allows /admin/templates only
+                  for the platform account, so a client lands on an empty page. */}
+              <Route path="/template-requests" element={<AdminRoute><AdminTemplates /></AdminRoute>} />
 
               {/* Shared — employee sees filtered version */}
               <Route path="/inbox"          element={<Inbox />} />
               <Route path="/inbox/whatsapp" element={<WhatsAppInbox />} />
               <Route path="/inbox/email"    element={<EmailInbox />} />
               <Route path="/inbox/facebook" element={<FacebookInbox />} />
+              {/* Real-estate clients only — the sidebar hides it for everyone else. */}
+              <Route path="/inbox/customers" element={<RealEstateCustomers />} />
               <Route path="/inbox/:channel" element={<Inbox />} />
               <Route path="/contacts"       element={<Contacts />} />
               <Route path="/settings"       element={<Settings />} />
+              <Route path="/templates"      element={<AdminRoute><Templates /></AdminRoute>} />
             </Route>
 
             <Route path="*" element={<NotFound />} />

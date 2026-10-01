@@ -6,10 +6,11 @@ import { Avatar } from "@/components/Avatar";
 import { Input } from "@/components/ui/input";
 import { formatRelative, formatTime, formatDateDivider, isSameDay } from "@/lib/time";
 import { ContactFollowUp } from "@/components/ContactFollowUp";
-import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { tenantConfig } from "@/lib/tenant";
+import { PageHeading } from "@/components/layout/PageHeading";
+import { AiSparkleIcon } from "@/components/icons/AiSparkleIcon";
 
 const API = "/api-backend";
 const API_PROXY = "/api-backend";
@@ -337,6 +338,8 @@ export default function WhatsAppInbox() {
   const isAdmin  = userRole === "Admin";
   const [searchParams] = useSearchParams();
   const wantNumber = searchParams.get("number");
+  // Opened from Customers: the name to show until the contact replies.
+  const wantName = searchParams.get("name") ?? "";
 
   const tenantId = localStorage.getItem("tenantId") ?? "";
   // Send webhook for the logged-in tenant. A tenant with no number connected
@@ -399,8 +402,21 @@ export default function WhatsAppInbox() {
       }
 
       setConversations(data);
-      const target = wantNumber ? data.find((c) => c.number === wantNumber) : null;
+      const target = wantNumber ? data.find((c) => sameNumber(c.number, wantNumber)) : null;
       if (target) { setActiveNumber(target.number); setActiveName(target.name); }
+      else if (wantNumber) {
+        // No history with this person yet — open an empty chat anyway, so a
+        // first message (a template) can be sent to them from here.
+        const fresh: Conversation = {
+          number: digitsOf(wantNumber),
+          name: wantName,
+          lastMessage: "",
+          lastTimestamp: new Date().toISOString(),
+        };
+        setConversations([fresh, ...data]);
+        setActiveNumber(fresh.number);
+        setActiveName(fresh.name);
+      }
       else if (data.length && !activeNumber) { setActiveNumber(data[0].number); setActiveName(data[0].name); }
     } catch { toast.error("Failed to load conversations"); }
   };
@@ -491,16 +507,10 @@ export default function WhatsAppInbox() {
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden">
+      <PageHeading title="WhatsApp" surface="card" />
 
       {/* ── LEFT: Conversation list ── */}
       <aside className={cn("flex w-full max-w-sm shrink-0 flex-col border-r border-border bg-card", activeNumber ? "hidden md:flex" : "flex")}>
-        <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-3">
-          <svg className="h-5 w-5 text-muted-foreground" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-          </svg>
-          <span className="text-sm font-semibold text-foreground">WhatsApp</span>
-        </div>
-
         <div className="border-b border-border px-3 py-2">
           <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 h-9">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -556,14 +566,34 @@ export default function WhatsAppInbox() {
               </div>
               {/* On/off for this chat — presence of the number in the collection.
                   Available to every user, no role check. */}
-              <ToggleSwitch
-                size="sm"
-                checked={isToggledOn(active.number)}
+              <button
+                type="button"
                 disabled={togglePending}
-                onChange={(on) => setToggle(active.number, on)}
-                aria-label={`Switch ${active.name || active.number} on or off`}
-              />
-              <ContactFollowUp channel="whatsapp" contactId={active.number} contactName={active.name} />
+                onClick={() => setToggle(active.number, !isToggledOn(active.number))}
+                aria-pressed={isToggledOn(active.number)}
+                title={isToggledOn(active.number) ? "AI replies are ON for this chat" : "AI replies are OFF for this chat"}
+                aria-label={`Turn AI replies ${isToggledOn(active.number) ? "off" : "on"} for ${active.name || active.number}`}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 leading-none transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+              >
+                <span
+                  className={cn(
+                    "text-[13px] font-semibold leading-none",
+                    isToggledOn(active.number) ? "text-foreground" : "text-muted-foreground/60"
+                  )}
+                >
+                  Ai
+                </span>
+                <AiSparkleIcon
+                  className={cn(
+                    "h-[24px] w-[24px] transition-all",
+                    isToggledOn(active.number) ? "opacity-100" : "opacity-45 grayscale"
+                  )}
+                />
+              </button>
+              {/* Pulled in a little: these two controls belong together. */}
+              <span className="-ml-2 inline-flex">
+                <ContactFollowUp channel="whatsapp" contactId={active.number} contactName={active.name} />
+              </span>
             </div>
 
             <div

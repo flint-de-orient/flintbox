@@ -23,6 +23,11 @@ const unitStatusRouter    = require("./routes/unitStatus");
 const toggledNumbersRouter = require("./routes/toggledNumbers");
 const leadScoresRouter     = require("./routes/leadScores");
 const adminRouter          = require("./routes/admin");
+const projectsRouter       = require("./routes/projects");
+const customersRouter      = require("./routes/customers");
+const templatesRouter      = require("./routes/templates");
+const { UPLOAD_ROOT, PUBLIC_PREFIX } = require("./services/projectFiles");
+const r2 = require("./services/r2");
 const { seedTenants }     = require("./config/seedTenants");
 const { seedAdmins }      = require("./controllers/profileController");
 const { seedToggledNumbers } = require("./config/seedToggledNumbers");
@@ -59,6 +64,17 @@ app.use("/demo-request",   demoRouter);
 app.use("/unit-status",    unitStatusRouter);
 app.use("/toggled-numbers", toggledNumbersRouter);
 app.use("/lead-scores",     leadScoresRouter);
+app.use("/projects",        projectsRouter);
+app.use("/customers",       customersRouter);
+app.use("/templates",       templatesRouter);
+// Uploaded project files (images, floor plans, brochures). Read-only, no
+// directory listings; nosniff so a file is only ever treated as its own type.
+app.use(PUBLIC_PREFIX, express.static(UPLOAD_ROOT, {
+  index: false,
+  dotfiles: "deny",
+  maxAge: "7d",
+  setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff"),
+}));
 // Platform panel — cross-tenant, guarded by requirePlatformAdmin inside.
 app.use("/admin",           adminRouter);
 
@@ -131,6 +147,11 @@ const start = async () => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`   Local:        http://localhost:${PORT}`);
     console.log(`   n8n use this: http://192.168.1.14:${PORT}`);
+    console.log(
+      r2.isEnabled
+        ? `   Project files: Cloudflare R2 (${r2.bucket}) -> ${r2.publicBase}`
+        : `   Project files: local disk (${UPLOAD_ROOT}) - set the R2_* vars in .env to use Cloudflare`
+    );
     startToggledNumberSeed();
     startLeadScoring();
   });

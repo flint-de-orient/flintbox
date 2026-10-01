@@ -1,8 +1,9 @@
 import { useEffect, useState, Fragment } from "react";
 import {
-  Inbox, ArrowLeft, ChevronDown, CalendarCheck, Check, Pencil, CalendarClock, X,
+  Inbox, ArrowLeft, ChevronDown, CalendarCheck, Check, CalendarClock, X,
   Trash2, CheckCircle2, Clock3, CalendarRange, SquarePen,
 } from "lucide-react";
+import { SquarePenIcon } from "@/components/icons/SquarePenIcon";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -659,7 +660,7 @@ export default function DoctorAppointments() {
                 className="flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold text-white shadow-sm transition-all hover:-translate-y-0.5"
                 style={{ background: "#10B981" }}
               >
-                <Pencil className="h-3.5 w-3.5" /> Edit
+                <SquarePenIcon className="h-3.5 w-3.5" /> Edit
               </button>
             </DialogFooter>
           </DialogContent>

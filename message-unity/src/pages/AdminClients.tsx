@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Building2, Users, MessageSquare, CalendarCheck, Search, AlertCircle,
-  ChevronDown, Contact as ContactIcon, Clock, Plus, Copy, Pencil,
-} from "lucide-react";
+  Building2, Users, MessageSquare, CalendarCheck, Search, AlertCircle, Home,
+  ChevronDown, Contact as ContactIcon, Clock, Plus, Copy, } from "lucide-react";
+import { SquarePenIcon } from "@/components/icons/SquarePenIcon";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Channel } from "@/data/mockLeads";
 import { bookingUrl, TenantCategory } from "@/lib/tenant";
@@ -47,11 +47,14 @@ interface Client {
   slug: string;
   createdAt: string | null;
   category: TenantCategory;
+  description: string;
   adminEmail: string;
   users: number;
   messages: number;
   contacts: number;
   bookings: number;
+  projects: number; // real-estate clients: rows in `projects`
+  units: number;    // units across those projects
   lastActivity: string | null;
   perChannel: Record<Channel, ChannelStat>;
   channelsConfigured: Record<"whatsapp" | "facebook" | "instagram", boolean>;
@@ -100,6 +103,7 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
 
 const emptyDraft = () => ({
   name: "",
+  description: "",
   slug: "",
   slugTouched: false,
   tenantId: newObjectId(),
@@ -170,6 +174,7 @@ export default function AdminClients() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: draft.name.trim(),
+          description: draft.description.trim(),
           slug: draft.slug,
           tenantId: draft.tenantId,
           category: draft.category,
@@ -371,8 +376,24 @@ export default function AdminClients() {
 
                   {open && (
                     <div className="space-y-4 border-t border-border bg-muted/20 p-4 md:p-5">
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {c.description && (
+                        <div className="rounded-xl border border-border bg-background px-3.5 py-3">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Business description
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{c.description}</p>
+                        </div>
+                      )}
+
+                      <div className={`grid grid-cols-2 gap-3 ${c.category === "realestate" ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
                         <Metric label="Admin email"   value={c.adminEmail || "—"} icon={Users} />
+                        {c.category === "realestate" && (
+                          <Metric
+                            label="Projects"
+                            value={`${nf.format(c.projects ?? 0)} · ${nf.format(c.units ?? 0)} ${c.units === 1 ? "unit" : "units"}`}
+                            icon={Home}
+                          />
+                        )}
                         <Metric label="Contacts"      value={nf.format(c.contacts)} icon={ContactIcon} />
                         <Metric label="Bookings"      value={nf.format(c.bookings)} icon={CalendarCheck} />
                         <Metric label="Last activity" value={relativeDay(c.lastActivity)} icon={Clock} />
@@ -432,7 +453,7 @@ export default function AdminClients() {
 
                       <div className="flex flex-wrap items-center gap-2">
                         <Button variant="outline" size="sm" className="gap-2" onClick={() => openEdit(c)}>
-                          <Pencil className="h-3.5 w-3.5" /> Rename / reset password
+                          <SquarePenIcon className="h-3.5 w-3.5" /> Rename / reset password
                         </Button>
                         <p className="text-[11px] text-muted-foreground">
                           {c.createdAt && <>Onboarded {new Date(c.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · </>}
@@ -463,6 +484,20 @@ export default function AdminClients() {
                 onChange={(e) => setName(e.target.value)}
                 autoFocus
               />
+            </div>
+
+            <div>
+              <label className={labelCls}>Business description — what they do, in their own words</label>
+              <textarea
+                className={`${fieldCls} min-h-[76px] resize-y`}
+                placeholder="e.g. A 6-doctor family clinic in Salt Lake taking walk-ins and scheduled consultations."
+                maxLength={500}
+                value={draft.description}
+                onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Optional · {500 - draft.description.length} characters left
+              </p>
             </div>
 
             <div>

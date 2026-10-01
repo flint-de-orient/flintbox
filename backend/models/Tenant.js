@@ -17,6 +17,10 @@ const tenantSchema = new mongoose.Schema(
       index: true,
     },
 
+    // What this client's business actually does, in their own words. Captured at
+    // onboarding and shown on the client card. Free text, optional.
+    description: { type: String, trim: true, default: "", maxlength: 500 },
+
     // ── Channel identity → tenant mapping (used by inbound n8n webhooks) ──
     // These are the REAL Meta business identifiers for each tenant. They are how
     // an inbound message is mapped to a tenant WITHOUT trusting any client field.

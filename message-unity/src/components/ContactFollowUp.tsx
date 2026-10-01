@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Phone, Mail, MessageSquare, MessageCircleMore, Clock } from "lucide-react";
+import { Phone, Mail, MessageSquare, Clock } from "lucide-react";
+import { NotebookIcon } from "@/components/icons/NotebookIcon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -317,9 +318,9 @@ export function ContactFollowUp({ channel, contactId, contactName = "" }: {
         onClick={() => setOpen(true)}
         aria-label="Notes & status"
         title="Notes & status"
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-emerald-600 dark:hover:text-emerald-400"
       >
-        <MessageCircleMore className="h-4 w-4" />
+        <NotebookIcon className="h-[21px] w-[21px]" />
         {notes.length > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-background bg-emerald-500 px-[3px] text-[8px] font-semibold leading-none text-white">
             {notes.length}

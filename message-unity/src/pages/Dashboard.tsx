@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, TrendingUp, Users, MessageSquare, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Users } from "lucide-react";
+import { MessagesSquareIcon } from "@/components/icons/MessagesSquareIcon";
+import { TagPlusIcon } from "@/components/icons/TagPlusIcon";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Avatar } from "@/components/Avatar";
 import LeadsTimeline from "@/components/LeadsTimeline";
+import { PageHeading } from "@/components/layout/PageHeading";
 import ClosedWonByChannel from "@/components/ClosedWonByChannel";
 import { Channel, channelMeta } from "@/data/mockLeads";
 import { formatRelative } from "@/lib/time";
@@ -63,38 +66,36 @@ export default function Dashboard() {
 
   const stats = [
     { label: "Total Leads",      value: data.totalLeads,     icon: Users },
-    { label: "Active This Week", value: data.activeThisWeek, icon: MessageSquare },
-    { label: "New This Week",    value: data.newThisWeek,    icon: CheckCircle2 },
-    { label: "Total Messages",   value: data.totalMessages,  icon: TrendingUp },
+    { label: "Active This Week", value: data.activeThisWeek, icon: MessagesSquareIcon },
+    { label: "New This Week",    value: data.newThisWeek,    icon: TagPlusIcon },
+    { label: "Total Messages",   value: data.totalMessages,  icon: MessagesSquareIcon },
   ];
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl space-y-8 px-6 py-8">
+      <div className="mx-auto max-w-6xl space-y-[24px] px-6 pb-8 pt-5">
 
-        {/* Page header */}
-        <div className="border-b border-border pb-6">
-          <h1 className="text-xl font-semibold text-foreground">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Overview of your leads and conversations across all channels.
-          </p>
-        </div>
+        {/* The title sits in the top bar; this page starts at its content. */}
+        <PageHeading
+          title="Dashboard"
+          subtitle="Overview of your leads and conversations across all channels."
+        />
 
         {/* Stat cards */}
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {stats.map((s) => (
             <div
               key={s.label}
-              className="rounded-xl border border-border bg-card p-5"
+              className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3"
               style={{ boxShadow: "0 1px 4px rgba(6,33,39,0.05)" }}
             >
-              <div className="flex items-center justify-between">
-                <s.icon className="h-4 w-4 text-muted-foreground" />
+              <s.icon className="h-[20px] w-[20px] shrink-0 text-muted-foreground" />
+              <div className="min-w-0">
+                <p className="text-xl font-semibold leading-tight tracking-tight text-foreground tabular-nums">
+                  {loading ? "—" : s.value.toLocaleString()}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">{s.label}</p>
               </div>
-              <p className="mt-4 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                {loading ? "—" : s.value.toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">{s.label}</p>
             </div>
           ))}
         </section>

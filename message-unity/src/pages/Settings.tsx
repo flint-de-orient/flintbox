@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { Trash2, Camera } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Channel, channelMeta } from "@/data/mockLeads";
@@ -49,11 +51,13 @@ function resizeImage(file: File, max = 256): Promise<string> {
 }
 
 export default function Settings() {
+  const navigate = useNavigate();
   const [name, setName]       = useState("");
   const [email, setEmail]     = useState("");
   const [role, setRole]       = useState("Admin");
   const [avatarColor]         = useState("from-violet-400 to-fuchsia-500");
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [saving, setSaving]   = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -96,6 +100,11 @@ export default function Settings() {
       })
       .catch(() => toast.error("Failed to load profile"));
   }, []);
+
+  const handleLogout = () => {
+    localStorage.clear();
+    navigate("/signin");
+  };
 
   const onPickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -199,7 +208,7 @@ export default function Settings() {
               required
             />
           </div>
-          <div className="sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
             <Button
               type="submit"
               disabled={saving}
@@ -207,6 +216,14 @@ export default function Settings() {
               style={{ backgroundColor: "#062127" }}
             >
               {saving ? "Saving…" : "Save changes"}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setConfirmLogout(true)}
+              className="text-white hover:opacity-90"
+              style={{ backgroundColor: "#062127" }}
+            >
+              Log out
             </Button>
           </div>
         </form>
@@ -369,6 +386,28 @@ export default function Settings() {
           ))}
         </ul>
       </section>
+
+      {/* Confirm before signing out */}
+      <Dialog open={confirmLogout} onOpenChange={setConfirmLogout}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="pr-[56px]">Are you sure you want to log out?</DialogTitle>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmLogout(false)}>
+              No
+            </Button>
+            <Button
+              type="button"
+              onClick={handleLogout}
+              className="text-white hover:opacity-90"
+              style={{ backgroundColor: "#062127" }}
+            >
+              Yes, log out
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
     </div>
   );

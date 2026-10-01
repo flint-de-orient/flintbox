@@ -18,7 +18,7 @@ const cols: FooterCol[] = [
     title: "Channels",
     external: true,
     links: [
-      { to: "https://wa.me/918100654651", label: "WhatsApp" },
+      { to: "https://wa.me/919230592841", label: "WhatsApp" },
       { to: "https://www.instagram.com/flint_de_orient?igsh=cm02NXJ5eHMzbjFr", label: "Instagram" },
       { to: "https://www.facebook.com/share/14jDUPNMwhX/", label: "Facebook" },
       { to: "mailto:support@flintbox.io", label: "Email" },
@@ -61,8 +61,8 @@ export function SiteFooter() {
             <a href="mailto:support@flintbox.io" className={`flex items-center gap-2 ${linkClass}`}>
               <Mail className="h-4 w-4 shrink-0" /> support@flintbox.io
             </a>
-            <a href="tel:+918100654651" className={`flex items-center gap-2 ${linkClass}`}>
-              <Phone className="h-4 w-4 shrink-0" /> +91 81006 54651
+            <a href="tel:+919230592841" className={`flex items-center gap-2 ${linkClass}`}>
+              <Phone className="h-4 w-4 shrink-0" /> +91 92305 92841
             </a>
           </div>
 
@@ -118,7 +118,7 @@ export function SiteFooter() {
           <p className="flex items-center gap-4">
             <a href="https://flintdeorient.in/" target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Website</a>
             <a href="mailto:support@flintbox.io" className="hover:text-foreground">Email</a>
-            <a href="tel:+918100654651" className="hover:text-foreground">Call</a>
+            <a href="tel:+919230592841" className="hover:text-foreground">Call</a>
           </p>
         </div>
       </div>

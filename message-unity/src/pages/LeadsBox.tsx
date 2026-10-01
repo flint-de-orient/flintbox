@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Check, Pencil, X } from "lucide-react";
+import { ArrowUpRight, Building2, Check, Plus, X } from "lucide-react";
+import { SquarePenIcon } from "@/components/icons/SquarePenIcon";
 import { cn } from "@/lib/utils";
 import { isSiteVisitTenant } from "@/lib/tenant";
 import { toast } from "sonner";
+import ProjectDialog, { ProjectDialogTab } from "@/components/listings/ProjectDialog";
+import { HousesIcon } from "@/components/icons/HousesIcon";
+import { PageHeading } from "@/components/layout/PageHeading";
+import { FilePlusIcon } from "@/components/icons/FilePlusIcon";
+import {
+  ApiError, Project, UnitStatus, compareUnits, fileUrl, formatPrice, listProjects, updateUnit,
+} from "@/lib/projects";
 
 const API = "/api-backend";
 
@@ -98,6 +106,11 @@ interface Unit {
   price?: string;
   base_price?: number | null;
   amenities?: string;
+  plot_area?: string;
+  // Set on rows from the `projects` collection (projects added on this page).
+  source?: "project";
+  projectId?: string;
+  unitId?: string;
 }
 
 const SINGLE_TOWER = "—";
@@ -121,6 +134,13 @@ function UnitListingsBox() {
   const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Projects this client added themselves (`projects` collection).
+  const [projectDocs, setProjectDocs] = useState<Project[]>([]);
+  const [projectsEnabled, setProjectsEnabled] = useState(true);
+  const [dialog, setDialog] = useState<{
+    key: number; project: Project | null; tab: ProjectDialogTab; focusUnitId?: string;
+  } | null>(null);
+
   const [project, setProject] = useState("all");
   const [block, setBlock] = useState("all");
   const [unitType, setUnitType] = useState("all");
@@ -140,16 +160,64 @@ function UnitListingsBox() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    listProjects()
+      .then(setProjectDocs)
+      .catch((err) => {
+        // 403 = not a real-estate client: hide the feature rather than complain.
+        if (err instanceof ApiError && err.status === 403) setProjectsEnabled(false);
+        else toast.error("Couldn't load your projects");
+      });
+  }, []);
+
+  const upsertProject = (p: Project) =>
+    setProjectDocs((prev) =>
+      prev.some((x) => x.project_id === p.project_id)
+        ? prev.map((x) => (x.project_id === p.project_id ? p : x))
+        : [p, ...prev]
+    );
+
+  const openProject = (project: Project | null, tab: ProjectDialogTab = "details", focusUnitId?: string) =>
+    setDialog({ key: Date.now(), project, tab, focusUnitId });
+
+  // Project units reshaped like the older rows, so one table shows both.
+  const projectRows = useMemo<Unit[]>(
+    () =>
+      projectDocs.flatMap((p) =>
+        [...p.units].sort(compareUnits).map((u) => ({
+          _id: `${p.project_id}:${u._id}`,
+          project: p.project_id,
+          project_name: p.name,
+          block: u.block || SINGLE_TOWER,
+          floor: u.floor,
+          unit: u.unit_no,
+          type: u.type,
+          sold: u.status === "sold",
+          carpet: str(u.carpet_area),
+          super_builtup: str(u.builtup_area),
+          plot_area: u.plot_area,
+          facing: u.facing,
+          price: formatPrice(u.price),
+          source: "project" as const,
+          projectId: p.project_id,
+          unitId: u._id,
+        }))
+      ),
+    [projectDocs]
+  );
+
+  const inventory = useMemo(() => [...units, ...projectRows], [units, projectRows]);
+
   // Dropdown options are derived from the data itself.
-  const projects = useMemo(() => {
+  const projectOptions = useMemo(() => {
     const map = new Map<string, string>();
-    units.forEach((u) => map.set(u.project, u.project_name || u.project));
+    inventory.forEach((u) => map.set(u.project, u.project_name || u.project));
     return [...map].map(([slug, name]) => ({ slug, name }));
-  }, [units]);
+  }, [inventory]);
 
   const scoped = useMemo(
-    () => (project === "all" ? units : units.filter((u) => u.project === project)),
-    [units, project]
+    () => (project === "all" ? inventory : inventory.filter((u) => u.project === project)),
+    [inventory, project]
   );
   const blockOptions = useMemo(
     () => uniq(scoped.map((u) => u.block)).filter((b) => b !== SINGLE_TOWER).sort(),
@@ -198,10 +266,36 @@ function UnitListingsBox() {
       });
   };
 
-  const toggleSold = (u: Unit) => patchUnit(u._id, { sold: !u.sold });
+  // Project units save through /projects (optimistic, reverts on failure).
+  const setProjectUnitSold = (r: Unit, sold: boolean) => {
+    const snapshot = projectDocs;
+    const status: UnitStatus = sold ? "sold" : "available";
+    setProjectDocs((prev) =>
+      prev.map((p) =>
+        p.project_id !== r.projectId
+          ? p
+          : { ...p, units: p.units.map((x) => (x._id === r.unitId ? { ...x, status } : x)) }
+      )
+    );
+    updateUnit(r.projectId!, r.unitId!, { status })
+      .then(upsertProject)
+      .catch((err: Error) => {
+        toast.error(err.message || "Couldn't save change");
+        setProjectDocs(snapshot);
+      });
+  };
+
+  const toggleSold = (u: Unit) =>
+    u.source === "project" ? setProjectUnitSold(u, !u.sold) : patchUnit(u._id, { sold: !u.sold });
 
   // ── Row editing (pencil → edit → Save → confirm) ──
   const startEdit = (r: Unit) => {
+    // Project units are edited in their project's dialog, next to the others.
+    if (r.source === "project") {
+      const p = projectDocs.find((x) => x.project_id === r.projectId);
+      if (p) openProject(p, "units", r.unitId);
+      return;
+    }
     setEditingId(r._id);
     setDraft({
       project_name: str(r.project_name),
@@ -265,13 +359,80 @@ function UnitListingsBox() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
-        <header>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Listings</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Filter listings by project, block and unit type. Use the pencil icon to edit a row.
-          </p>
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 pt-4 md:px-8">
+        {/* The title sits in the top bar; the button stays on the page. */}
+        <PageHeading
+          title="Listings"
+          subtitle="Filter listings by project, block and unit type. Use the pencil icon to edit a row."
+        />
+        <header className="flex flex-wrap items-start justify-end gap-3">
+          {projectsEnabled && (
+            <button
+              type="button"
+              onClick={() => openProject(null)}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5"
+            >
+              <FilePlusIcon className="h-[18px] w-[18px]" /> Add project
+            </button>
+          )}
         </header>
+
+        {projectsEnabled && projectDocs.length > 0 && (
+          <section>
+            <h2 className="mb-2 text-sm font-semibold">Your projects</h2>
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {projectDocs.map((p) => {
+                const cover = p.images[0];
+                return (
+                  <div
+                    key={p.project_id}
+                    className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
+                  >
+                    {/* Cover */}
+                    <div className="h-[84px] w-full bg-muted">
+                      {cover ? (
+                        <img src={fileUrl(cover)} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground/60">
+                          <Building2 className="h-[22px] w-[22px]" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Details */}
+                    <div className="flex flex-1 flex-col gap-0.5 px-2.5 py-2">
+                      <p className="truncate text-[13px] font-semibold leading-tight" title={p.name}>{p.name}</p>
+                      <p
+                        className="truncate text-[11px] text-muted-foreground"
+                        title={p.rera_number || p.project_id}
+                      >
+                        {p.rera_number ? `RERA ${p.rera_number}` : <span className="font-mono">{p.project_id}</span>}
+                      </p>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-1.5 px-2 pb-2">
+                      <button
+                        type="button"
+                        onClick={() => openProject(p, "details")}
+                        className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-border text-[11px] font-medium transition-colors hover:bg-muted"
+                      >
+                        <SquarePenIcon className="h-[13px] w-[13px]" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openProject(p, "units")}
+                        className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-border text-[11px] font-medium transition-colors hover:bg-muted"
+                      >
+                        <HousesIcon className="h-[13px] w-[13px]" /> Units
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* 3 dependent dropdowns in one row */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -279,7 +440,7 @@ function UnitListingsBox() {
             <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Project</label>
             <select value={project} onChange={(e) => onProjectChange(e.target.value)} className={selectClass}>
               <option value="all">All</option>
-              {projects.map((p) => (
+              {projectOptions.map((p) => (
                 <option key={p.slug} value={p.slug}>{p.name}</option>
               ))}
             </select>
@@ -326,7 +487,7 @@ function UnitListingsBox() {
           </p>
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
             <table className="w-full table-auto text-xs">
-              <thead className="border-b border-border bg-secondary/50 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <thead className="border-b border-border bg-secondary/50 text-[10px] uppercase tracking-wide text-foreground/80">
                 <tr>
                   <th className="w-10 px-2 py-2.5 text-left font-semibold"><span className="sr-only">Edit</span></th>
                   <th className="px-2 py-2.5 text-left font-semibold">Project</th>
@@ -356,7 +517,7 @@ function UnitListingsBox() {
                         title="Edit this row"
                         className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <SquarePenIcon className="h-3.5 w-3.5" />
                       </button>
                     </td>
 
@@ -367,7 +528,7 @@ function UnitListingsBox() {
                     <td className="px-2 py-2.5 leading-tight">{r.type}</td>
                     <td className="px-2 py-2.5 text-muted-foreground">{show(r.carpet)}</td>
                     <td className="px-2 py-2.5 text-muted-foreground">{show(r.super_builtup)}</td>
-                    <td className="whitespace-nowrap px-2 py-2.5 text-muted-foreground">{show(r.plot_area_decimal, " dec")}</td>
+                    <td className="whitespace-nowrap px-2 py-2.5 text-muted-foreground">{r.source === "project" ? show(r.plot_area) : show(r.plot_area_decimal, " dec")}</td>
                     <td className="px-2 py-2.5 leading-tight text-muted-foreground">{show(r.facing)}</td>
                     <td className="whitespace-nowrap px-2 py-2.5 text-muted-foreground">{show(r.price)}</td>
                     <td className="px-2 py-2.5">
@@ -400,6 +561,17 @@ function UnitListingsBox() {
           </div>
         </div>
       </div>
+
+      {dialog && (
+        <ProjectDialog
+          key={dialog.key}
+          project={dialog.project}
+          initialTab={dialog.tab}
+          focusUnitId={dialog.focusUnitId}
+          onClose={() => setDialog(null)}
+          onSaved={upsertProject}
+        />
+      )}
 
       {/* Edit row modal */}
       {editingRow && (

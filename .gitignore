@@ -10,6 +10,9 @@ backend/.env
 message-unity/.env
 message-unity/.env.local
 
+# User uploads (project images, floor plans, brochures) — live data, not source
+backend/uploads/
+
 # Build output
 dist/
 build/

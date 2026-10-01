@@ -1,6 +1,7 @@
 const express = require("express");
 const requireAuthTenant = require("../middleware/tenant");
 const ContactStatus = require("../models/ContactStatus");
+const { customerFromWonContact } = require("../controllers/customerController");
 
 const router = express.Router();
 
@@ -98,6 +99,17 @@ router.post("/", async (req, res) => {
       { $set: set },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
+    // A won deal is an existing customer from now on, so it gets a row in
+    // Customers. Deliberately awaited but never allowed to fail this request.
+    if (set.status === "closed_won") {
+      await customerFromWonContact({
+        channel,
+        contactId,
+        contactName: doc.contactName,
+        tenantSlug: req.tenant && req.tenant.slug,
+      });
+    }
+
     // A note may carry a new call-back time; nudge every open dashboard for
     // this tenant so the bell refreshes instead of waiting for its next poll.
     const io = req.app.get("io");

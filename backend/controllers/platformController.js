@@ -7,6 +7,7 @@ const WpMessage   = require("../models/WpMessage");
 const FbMessage   = require("../models/FbMessage");
 const InstaMessage = require("../models/InstaMessage");
 const Message     = require("../models/Message"); // email
+const Project     = require("../models/Project");
 const { PLATFORM_SLUG } = require("../middleware/platformAdmin");
 
 // Which field identifies one conversation partner on each channel. Same mapping
@@ -61,10 +62,13 @@ const emptyChannels = () =>
  */
 const getClients = async (req, res) => {
   try {
-    const [tenants, users, bookings, ...channelStats] = await Promise.all([
+    const [tenants, users, bookings, projectStats, ...channelStats] = await Promise.all([
       Tenant.find().sort({ createdAt: 1 }).lean(),
       User.find().select("tenant_id name email role").lean(),
       Schedule.aggregate([{ $group: { _id: "$tenant_id", bookings: { $sum: 1 } } }]),
+      Project.aggregate([
+        { $group: { _id: "$tenant_id", projects: { $sum: 1 }, units: { $sum: { $size: { $ifNull: ["$units", []] } } } } },
+      ]),
       ...CHANNELS.map((c) => perTenantChannelStats(c.Model, c.key)),
     ]);
 
@@ -78,11 +82,14 @@ const getClients = async (req, res) => {
         slug: t.slug,
         createdAt: t.createdAt ?? null,
         category: t.category || "college",
+        description: t.description || "",
         adminEmail: "",
         users: 0,
         messages: 0,
         contacts: 0,
         bookings: 0,
+        projects: 0,
+        units: 0,
         lastActivity: null,
         perChannel: emptyChannels(),
         // Which inbound channels this client has actually been wired up to.
@@ -105,6 +112,11 @@ const getClients = async (req, res) => {
     for (const b of bookings) {
       const row = rows.get(key(b._id));
       if (row) row.bookings = b.bookings;
+    }
+
+    for (const p of projectStats) {
+      const row = rows.get(key(p._id));
+      if (row) { row.projects = p.projects; row.units = p.units; }
     }
 
     channelStats.forEach((stats, i) => {
@@ -158,6 +170,7 @@ const createClient = async (req, res) => {
   const email    = String(req.body.email ?? "").trim().toLowerCase();
   const password = String(req.body.password ?? "");
   const tenantId = String(req.body.tenantId ?? "").trim();
+  const description = String(req.body.description ?? "").trim();
 
   if (!name)                       return res.status(400).json({ error: "Client name is required" });
   if (!SLUG_RE.test(slug))         return res.status(400).json({ error: "Slug must be 3-40 chars: lowercase letters, digits and hyphens" });
@@ -166,6 +179,8 @@ const createClient = async (req, res) => {
   if (password.length < 6)         return res.status(400).json({ error: "Password must be at least 6 characters" });
   if (tenantId && !mongoose.isValidObjectId(tenantId))
     return res.status(400).json({ error: "Tenant id must be a 24-character hex ObjectId" });
+  if (description.length > 500)
+    return res.status(400).json({ error: "Business description must be 500 characters or fewer" });
 
   try {
     // Check every uniqueness rule BEFORE creating anything, so a clash cannot
@@ -180,7 +195,7 @@ const createClient = async (req, res) => {
 
     const tenant = await Tenant.create({
       ...(tenantId ? { _id: new mongoose.Types.ObjectId(tenantId) } : {}),
-      name, slug, category,
+      name, slug, category, description,
     });
 
     try {
@@ -200,7 +215,7 @@ const createClient = async (req, res) => {
     console.log(`[POST /admin/clients] Created "${slug}" (${category}) → ${email}`);
     return res.status(201).json({
       success: true,
-      client: { _id: String(tenant._id), name: tenant.name, slug: tenant.slug, category: tenant.category, adminEmail: email },
+      client: { _id: String(tenant._id), name: tenant.name, slug: tenant.slug, category: tenant.category, description: tenant.description, adminEmail: email },
     });
   } catch (err) {
     console.error("[POST /admin/clients] ERROR:", err.message);

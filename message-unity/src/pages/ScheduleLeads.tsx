@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, Fragment } from "react";
 import {
-  GraduationCap, User, Inbox, ArrowLeft, ChevronDown, CalendarCheck, Pencil, Plus, Loader2,
+  GraduationCap, User, Inbox, ChevronDown, CalendarCheck, Plus, Loader2,
   CheckCircle2, Clock, Phone, Building2, CalendarDays,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { SquarePenIcon } from "@/components/icons/SquarePenIcon";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { isSiteVisitTenant, tenantConfig } from "@/lib/tenant";
+import { isSiteVisitTenant, tenantConfig, bookingUrl } from "@/lib/tenant";
 
 interface Application {
   _id: string;
@@ -132,7 +132,6 @@ function EditField({ label, icon, children }: { label: string; icon: IconType; c
 }
 
 export default function ScheduleLeads() {
-  const navigate = useNavigate();
   const [leads, setLeads] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -265,13 +264,6 @@ export default function ScheduleLeads() {
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card transition-colors hover:bg-muted sm:h-10 sm:w-10"
-            aria-label="Go back"
-          >
-            <ArrowLeft className="h-4 w-4 text-muted-foreground" />
-          </button>
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white shadow-sm sm:h-10 sm:w-10" style={{ backgroundColor: "#062127" }}>
             {isSiteVisit
               ? <CalendarCheck className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -288,17 +280,29 @@ export default function ScheduleLeads() {
           </div>
         </div>
 
-        {isSiteVisit && (
+        <div className="flex shrink-0 items-center gap-2">
+          {/* The public booking page — used to live in the sidebar as "Schedule". */}
           <button
-            onClick={openAdd}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:h-10 sm:px-4"
-            style={{ backgroundColor: "#062127" }}
+            onClick={() => window.open(bookingUrl(), "_blank")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted sm:h-10 sm:px-4"
+            title="Open the public booking page"
           >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Add Visit</span>
-            <span className="sr-only sm:hidden">Add Visit</span>
+            <CalendarDays className="h-[17px] w-[17px]" />
+            <span className="hidden sm:inline">Schedule</span>
           </button>
-        )}
+
+          {isSiteVisit && (
+            <button
+              onClick={openAdd}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:h-10 sm:px-4"
+              style={{ backgroundColor: "#062127" }}
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Add Visit</span>
+              <span className="sr-only sm:hidden">Add Visit</span>
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Error */}
@@ -378,7 +382,7 @@ export default function ScheduleLeads() {
                         aria-label={`Edit booking for ${lead.name}`}
                         title="Edit"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <SquarePenIcon className="h-3.5 w-3.5" />
                       </button>
                     </td>
                   </tr>
@@ -495,7 +499,7 @@ export default function ScheduleLeads() {
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     aria-label={`Edit booking for ${lead.name}`}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <SquarePenIcon className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
@@ -559,7 +563,7 @@ export default function ScheduleLeads() {
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white shadow-sm"
                   style={{ backgroundColor: "#062127" }}
                 >
-                  {editing ? <Pencil className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                  {editing ? <SquarePenIcon className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                 </span>
                 <div className="min-w-0">
                   <DialogTitle className="truncate pr-6 text-base font-bold tracking-tight sm:text-lg">

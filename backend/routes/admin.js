@@ -1,6 +1,7 @@
 const express = require("express");
 const requirePlatformAdmin = require("../middleware/platformAdmin");
 const { getClients, createClient, updateClient } = require("../controllers/platformController");
+const { listAllTemplates, reviewTemplate, resolveDeletion } = require("../controllers/platformTemplateController");
 
 const router = express.Router();
 
@@ -9,5 +10,10 @@ const router = express.Router();
 router.get("/clients",     requirePlatformAdmin, getClients);
 router.post("/clients",    requirePlatformAdmin, createClient);
 router.patch("/clients/:id", requirePlatformAdmin, updateClient);
+
+// Template verification — every client's submitted templates.
+router.get("/templates",        requirePlatformAdmin, listAllTemplates);
+router.patch("/templates/:id",  requirePlatformAdmin, reviewTemplate);
+router.patch("/templates/:id/deletion", requirePlatformAdmin, resolveDeletion);
 
 module.exports = router;
