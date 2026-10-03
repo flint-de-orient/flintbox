@@ -8,7 +8,7 @@ import { formatRelative, formatTime, formatDateDivider, isSameDay } from "@/lib/
 import { ContactFollowUp } from "@/components/ContactFollowUp";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { tenantConfig } from "@/lib/tenant";
+import { TENANT_UPDATED, tenantConfig } from "@/lib/tenant";
 import { PageHeading } from "@/components/layout/PageHeading";
 import { AiSparkleIcon } from "@/components/icons/AiSparkleIcon";
 
@@ -345,7 +345,14 @@ export default function WhatsAppInbox() {
   // Send webhook for the logged-in tenant. A tenant with no number connected
   // gets NO webhook — sending is disabled rather than quietly going out
   // through another tenant's WhatsApp number.
-  const wpWebhook = tenantConfig().whatsappWebhook;
+  // Kept in state so a webhook that arrives mid-session turns sending on
+  // straight away (see refreshTenantSettings).
+  const [wpWebhook, setWpWebhook] = useState(() => tenantConfig().whatsappWebhook);
+  useEffect(() => {
+    const sync = () => setWpWebhook(tenantConfig().whatsappWebhook);
+    window.addEventListener(TENANT_UPDATED, sync);
+    return () => window.removeEventListener(TENANT_UPDATED, sync);
+  }, []);
 
   useEffect(() => {
     const socket = io();

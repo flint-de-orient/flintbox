@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import WhatsAppPreview from "@/components/templates/WhatsAppPreview";
 import { listCustomers } from "@/lib/customers";
-import { tenantConfig } from "@/lib/tenant";
+import { TENANT_UPDATED, tenantConfig } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { MessageTemplate, fileUrl } from "@/lib/templates";
 
@@ -47,8 +47,14 @@ const digits = (v: string) => String(v || "").replace(/\D/g, "");
  * post through another tenant's WhatsApp number.
  */
 export default function TemplateBroadcast({ templates }: Props) {
-  const tenant = tenantConfig();
-  const webhook = tenant.whatsappWebhook;
+  // Read from state, so a webhook set while this page is open enables sending
+  // without a reload (see refreshTenantSettings).
+  const [webhook, setWebhook] = useState(() => tenantConfig().whatsappWebhook);
+  useEffect(() => {
+    const sync = () => setWebhook(tenantConfig().whatsappWebhook);
+    window.addEventListener(TENANT_UPDATED, sync);
+    return () => window.removeEventListener(TENANT_UPDATED, sync);
+  }, []);
 
   const approved = useMemo(() => templates.filter((t) => t.status === "APPROVED"), [templates]);
 

@@ -43,3 +43,8 @@ coverage/
 
 # Backed-up nested git repo (preserved locally, never push)
 **/.git.bak/
+
+# Archives — a zip or rar of a config folder would carry secrets
+*.rar
+*.zip
+*.7z

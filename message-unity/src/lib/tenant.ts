@@ -227,6 +227,41 @@ function storedWebhook(slug: string): string {
   }
 }
 
+/** Fired when the stored tenant settings change under a running session. */
+export const TENANT_UPDATED = "flintbox:tenant-updated";
+
+/**
+ * Re-reads this session's tenant settings from the server and stores them.
+ *
+ * Login is not the only moment these can change: a webhook added from the
+ * admin panel, or set in the server's .env, must reach someone who is already
+ * signed in — otherwise sending stays switched off until they log out, which
+ * nobody would think to do.
+ */
+export async function refreshTenantSettings(): Promise<void> {
+  try {
+    const res = await fetch("/api-backend/profile/tenant");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || typeof data !== "object") return;
+
+    let changed = false;
+    const put = (key: string, value: unknown) => {
+      const next = String(value ?? "");
+      if (localStorage.getItem(key) === next) return;
+      localStorage.setItem(key, next);
+      changed = true;
+    };
+    put("tenantSlug", data.tenant_slug);
+    put("tenantCategory", data.tenant_category || "college");
+    put("tenantWebhook", data.tenant_webhook || "");
+
+    if (changed) window.dispatchEvent(new Event(TENANT_UPDATED));
+  } catch {
+    // Offline or logged out: keep whatever login left behind.
+  }
+}
+
 /** Slug of the logged-in tenant, as stored at login. */
 export function currentTenantSlug(): string {
   return localStorage.getItem("tenantSlug") || DEFAULT_TENANT;

@@ -20,7 +20,7 @@ import { ChannelIcon } from "@/components/ChannelIcon";
 import { NotificationBell } from "@/components/NotificationBell";
 import { PAGE_HEADING_SLOT } from "@/components/layout/PageHeading";
 import { Badge } from "@/components/ui/badge";
-import { tenantConfig } from "@/lib/tenant";
+import { refreshTenantSettings, tenantConfig } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 
 // siteVisitOnly items are dropped for every client except real-estate ones.
@@ -75,6 +75,10 @@ export default function AppLayout() {
     : isAdmin
     ? adminNav.filter((item) => !item.siteVisitOnly || tenant.siteVisit)
     : employeeNav;
+
+  // Pick up settings changed since this session signed in (a new send webhook,
+  // a category change) without making anyone log out.
+  useEffect(() => { refreshTenantSettings(); }, []);
 
   const fetchChannelCounts = () => {
     // The platform tenant shows no channel nav, so there is nothing to count.

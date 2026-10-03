@@ -98,6 +98,25 @@ const login = async (req, res) => {
   }
 };
 
+// GET /profile/tenant — who this session belongs to and where its outbound
+// WhatsApp goes. Read on every page load, so a webhook added after someone
+// signed in reaches them without a fresh login.
+const getTenantSettings = async (req, res) => {
+  try {
+    const tenant = await runUnscoped(() => Tenant.findById(req.user.tenant_id).lean());
+    if (!tenant) return res.status(404).json({ error: "Unknown tenant" });
+    return res.json({
+      tenant_id: String(tenant._id),
+      tenant_slug: tenant.slug,
+      tenant_category: tenant.category || "college",
+      tenant_webhook: webhookFor(tenant),
+    });
+  } catch (err) {
+    console.error("[GET /profile/tenant] ERROR:", err.message);
+    return res.status(500).json({ error: "Failed to load tenant settings" });
+  }
+};
+
 // GET /profile — current tenant's Admin (auto-scoped by the plugin).
 const getProfile = async (req, res) => {
   try {
@@ -174,6 +193,7 @@ const deleteEmployee = async (req, res) => {
 };
 
 module.exports = {
+  getTenantSettings,
   seedAdmins,
   login,
   getProfile,
