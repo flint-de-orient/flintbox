@@ -27,6 +27,13 @@ const tenantSchema = new mongoose.Schema(
     // All optional so a tenant can onboard channels incrementally; each is
     // sparse-indexed for fast reverse lookup (empty/unset values are NOT indexed).
     wa_phone_number_id: { type: String, trim: true }, // WhatsApp Cloud API phone_number_id
+
+    // Where this client's OUTBOUND WhatsApp messages go — their own n8n flow,
+    // which talks to Meta with their number and token. Held per tenant so a
+    // client created from the admin panel can send without a code change, and
+    // so nothing can ever go out through another client's number. Empty means
+    // sending is off for this client.
+    wa_webhook_url: { type: String, trim: true, default: "" },
     fb_page_id:         { type: String, trim: true }, // Facebook Page id
     ig_id:              { type: String, trim: true }, // Instagram account id
   },

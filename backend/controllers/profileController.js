@@ -86,6 +86,10 @@ const login = async (req, res) => {
         // Decides which interface the client sees. Sent at login so a tenant
         // created from the admin panel gets the right screens with no rebuild.
         tenant_category: tenant ? tenant.category || "college" : "college",
+        // Outbound WhatsApp webhook for THIS client. Sent at login for the same
+        // reason as the category: a client added from the admin panel can send
+        // without anything being rebuilt.
+        tenant_webhook: tenant ? tenant.wa_webhook_url || "" : "",
       },
     });
   } catch (err) {

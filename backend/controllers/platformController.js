@@ -83,6 +83,7 @@ const getClients = async (req, res) => {
         createdAt: t.createdAt ?? null,
         category: t.category || "college",
         description: t.description || "",
+        waWebhookUrl: t.wa_webhook_url || "",
         adminEmail: "",
         users: 0,
         messages: 0,
@@ -161,6 +162,15 @@ const getClients = async (req, res) => {
 const CATEGORIES = ["doctor", "realestate", "college"];
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const WEBHOOK_RE = /^https:\/\/\S+$/i;   // the client's own n8n flow, over TLS
+
+/** "" clears it; anything kept must be a plain https URL. */
+const readWebhook = (raw) => {
+  const url = String(raw ?? "").trim();
+  if (url && (!WEBHOOK_RE.test(url) || url.length > 500))
+    throw new Error("The WhatsApp webhook must be a full https:// link");
+  return url;
+};
 
 // POST /admin/clients — create a tenant and its Admin login in one step.
 const createClient = async (req, res) => {
@@ -171,6 +181,9 @@ const createClient = async (req, res) => {
   const password = String(req.body.password ?? "");
   const tenantId = String(req.body.tenantId ?? "").trim();
   const description = String(req.body.description ?? "").trim();
+  let waWebhookUrl;
+  try { waWebhookUrl = readWebhook(req.body.waWebhookUrl); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
 
   if (!name)                       return res.status(400).json({ error: "Client name is required" });
   if (!SLUG_RE.test(slug))         return res.status(400).json({ error: "Slug must be 3-40 chars: lowercase letters, digits and hyphens" });
@@ -196,6 +209,7 @@ const createClient = async (req, res) => {
     const tenant = await Tenant.create({
       ...(tenantId ? { _id: new mongoose.Types.ObjectId(tenantId) } : {}),
       name, slug, category, description,
+      wa_webhook_url: waWebhookUrl,
     });
 
     try {
@@ -232,8 +246,13 @@ const updateClient = async (req, res) => {
 
   const name = req.body.name !== undefined ? String(req.body.name).trim() : undefined;
   const password = req.body.password !== undefined ? String(req.body.password) : undefined;
+  let waWebhookUrl;
+  if (req.body.waWebhookUrl !== undefined) {
+    try { waWebhookUrl = readWebhook(req.body.waWebhookUrl); }
+    catch (e) { return res.status(400).json({ error: e.message }); }
+  }
 
-  if (name === undefined && password === undefined)
+  if (name === undefined && password === undefined && waWebhookUrl === undefined)
     return res.status(400).json({ error: "Nothing to update" });
   if (name !== undefined && !name) return res.status(400).json({ error: "Client name cannot be empty" });
   if (password !== undefined && password.length < 6)
@@ -245,7 +264,10 @@ const updateClient = async (req, res) => {
     if (tenant.slug === PLATFORM_SLUG)
       return res.status(403).json({ error: "The platform tenant cannot be edited here" });
 
-    if (name !== undefined) await Tenant.updateOne({ _id: tenant._id }, { $set: { name } });
+    const fields = {};
+    if (name !== undefined) fields.name = name;
+    if (waWebhookUrl !== undefined) fields.wa_webhook_url = waWebhookUrl;
+    if (Object.keys(fields).length) await Tenant.updateOne({ _id: tenant._id }, { $set: fields });
 
     if (password !== undefined) {
       // Unscoped: tenant_id MUST be in the filter, or this would reset whichever

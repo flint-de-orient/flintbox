@@ -73,6 +73,8 @@ export default function Login({ role }: { role?: LoginRole }) {
       localStorage.setItem("tenantSlug", data.data.tenant_slug);
       // Decides which interface this client gets (see lib/tenant.ts).
       localStorage.setItem("tenantCategory", data.data.tenant_category ?? "college");
+      // Where this client's outbound WhatsApp goes (see lib/tenant.ts).
+      localStorage.setItem("tenantWebhook", data.data.tenant_webhook ?? "");
       toast.success("Welcome back!");
       // Land where the account can actually work: employees have no dashboard.
       navigate(data.data.role === "Admin" ? "/dashboard" : "/inbox");

@@ -39,8 +39,11 @@ export type TenantConfig = {
   /** Projects offered on the booking form. Empty means free-text entry. */
   projects: string[];
   /**
-   * Outbound WhatsApp webhook. Absent means this tenant cannot send yet —
-   * sending is disabled rather than falling back to ANOTHER tenant's number.
+   * Outbound WhatsApp webhook. Normally it comes from the client's own record,
+   * set in the admin panel and handed over at login; the entries below are the
+   * founding clients, kept so nothing changes for them. Absent means this
+   * tenant cannot send yet — sending is disabled rather than falling back to
+   * ANOTHER tenant's number.
    */
   whatsappWebhook?: string;
   /**
@@ -210,6 +213,20 @@ const CATEGORY_PRESETS: Record<TenantCategory, Omit<TenantConfig, "slug" | "name
 const isCategory = (v: string): v is TenantCategory =>
   v === "doctor" || v === "realestate" || v === "college" || v === "platform";
 
+/**
+ * The send webhook stored for the logged-in client at login. Read only for the
+ * tenant that is actually logged in: asking about another tenant must never
+ * hand back this one's number.
+ */
+function storedWebhook(slug: string): string {
+  if (slug !== currentTenantSlug()) return "";
+  try {
+    return localStorage.getItem("tenantWebhook") || "";
+  } catch {
+    return "";     // private mode, blocked storage
+  }
+}
+
 /** Slug of the logged-in tenant, as stored at login. */
 export function currentTenantSlug(): string {
   return localStorage.getItem("tenantSlug") || DEFAULT_TENANT;
@@ -233,12 +250,16 @@ export function tenantConfig(
   slug: string = currentTenantSlug(),
   category: TenantCategory = currentTenantCategory(),
 ): TenantConfig {
+  // What the client record says wins: the admin panel can point a client at a
+  // new flow without a rebuild. The built-in entry is the fallback.
+  const fromRecord = storedWebhook(slug);
   const known = TENANTS[slug];
-  if (known) return known;
+  if (known) return fromRecord ? { ...known, whatsappWebhook: fromRecord } : known;
   return {
     slug,
     name: slug,
     ...CATEGORY_PRESETS[isCategory(category) ? category : "college"],
+    ...(fromRecord ? { whatsappWebhook: fromRecord } : {}),
   };
 }
 

@@ -48,6 +48,8 @@ interface Client {
   createdAt: string | null;
   category: TenantCategory;
   description: string;
+  /** This client's own outbound WhatsApp webhook; "" means sending is off. */
+  waWebhookUrl: string;
   adminEmail: string;
   users: number;
   messages: number;
@@ -104,6 +106,7 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
 const emptyDraft = () => ({
   name: "",
   description: "",
+  waWebhookUrl: "",
   slug: "",
   slugTouched: false,
   tenantId: newObjectId(),
@@ -130,6 +133,7 @@ export default function AdminClients() {
   const [editing, setEditing] = useState<Client | null>(null);
   const [editName, setEditName] = useState("");
   const [editPassword, setEditPassword] = useState("");
+  const [editWebhook, setEditWebhook] = useState("");
 
   const load = async () => {
     try {
@@ -175,6 +179,7 @@ export default function AdminClients() {
         body: JSON.stringify({
           name: draft.name.trim(),
           description: draft.description.trim(),
+          waWebhookUrl: draft.waWebhookUrl.trim(),
           slug: draft.slug,
           tenantId: draft.tenantId,
           category: draft.category,
@@ -199,14 +204,16 @@ export default function AdminClients() {
     setEditing(c);
     setEditName(c.name);
     setEditPassword("");
+    setEditWebhook(c.waWebhookUrl || "");
     setFormError("");
   };
 
   const saveEdit = async () => {
     if (!editing) return;
     setFormError("");
-    const body: { name?: string; password?: string } = {};
+    const body: { name?: string; password?: string; waWebhookUrl?: string } = {};
     if (editName.trim() && editName.trim() !== editing.name) body.name = editName.trim();
+    if (editWebhook.trim() !== (editing.waWebhookUrl || "")) body.waWebhookUrl = editWebhook.trim();
     if (editPassword) {
       if (editPassword.length < 6) return setFormError("Password must be at least 6 characters.");
       body.password = editPassword;
@@ -221,7 +228,11 @@ export default function AdminClients() {
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Failed to update client");
-      toast.success(body.password ? "Password reset" : "Client renamed");
+      toast.success(
+        body.password ? "Password reset"
+        : body.waWebhookUrl !== undefined ? "WhatsApp sending updated"
+        : "Client renamed"
+      );
       setEditing(null);
       load();
     } catch (e) {
@@ -453,7 +464,7 @@ export default function AdminClients() {
 
                       <div className="flex flex-wrap items-center gap-2">
                         <Button variant="outline" size="sm" className="gap-2" onClick={() => openEdit(c)}>
-                          <SquarePenIcon className="h-3.5 w-3.5" /> Rename / reset password
+                          <SquarePenIcon className="h-3.5 w-3.5" /> Edit client
                         </Button>
                         <p className="text-[11px] text-muted-foreground">
                           {c.createdAt && <>Onboarded {new Date(c.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · </>}
@@ -497,6 +508,20 @@ export default function AdminClients() {
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
                 Optional · {500 - draft.description.length} characters left
+              </p>
+            </div>
+
+            <div>
+              <label className={labelCls}>WhatsApp send webhook — their own n8n flow</label>
+              <input
+                className={fieldCls}
+                placeholder="https://n8n.example.com/webhook/their-flow"
+                value={draft.waWebhookUrl}
+                onChange={(e) => setDraft((d) => ({ ...d, waWebhookUrl: e.target.value }))}
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Optional · this is what lets them send templates and replies. Until it is set, sending is
+                off for this client — nothing goes out through another client's number.
               </p>
             </div>
 
@@ -596,6 +621,18 @@ export default function AdminClients() {
             <div>
               <label className={labelCls}>Client name</label>
               <input className={fieldCls} value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls}>WhatsApp send webhook</label>
+              <input
+                className={fieldCls}
+                placeholder="https://n8n.example.com/webhook/their-flow"
+                value={editWebhook}
+                onChange={(e) => setEditWebhook(e.target.value)}
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Empty turns sending off for this client. They see it after their next login.
+              </p>
             </div>
             <div>
               <label className={labelCls}>New password for {editing?.adminEmail || "the admin"}</label>
