@@ -84,11 +84,14 @@ async function scoreContact(tenantId, number) {
 
   try {
     return await runWithTenant(tenantId, async () => {
-      const messages = await WpMessage.find({ number })
-        .sort({ timestamp: 1 })
+      // Newest first, capped, then put back in order for the model: the cap
+      // must drop the OLDEST messages, never the latest ones.
+      const newest = await WpMessage.find({ number })
+        .sort({ timestamp: -1 })
         .limit(MAX_MESSAGES)
-        .select("sender message image timestamp -_id")
+        .select("sender message image timestamp name -_id")
         .lean();
+      const messages = newest.reverse();
 
       if (!messages.length) return null;
 
