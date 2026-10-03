@@ -50,6 +50,8 @@ interface Client {
   description: string;
   /** This client's own outbound WhatsApp webhook; "" means sending is off. */
   waWebhookUrl: string;
+  /** The server's .env supplies this one, and that wins over the record. */
+  waWebhookFromEnv: boolean;
   adminEmail: string;
   users: number;
   messages: number;
@@ -631,7 +633,9 @@ export default function AdminClients() {
                 onChange={(e) => setEditWebhook(e.target.value)}
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Empty turns sending off for this client. They see it after their next login.
+                {editing?.waWebhookFromEnv
+                  ? "This client's webhook comes from the server's .env, which takes priority over anything typed here."
+                  : "Empty turns sending off for this client. They see it after their next login."}
               </p>
             </div>
             <div>

@@ -2,6 +2,7 @@ const mongoose    = require("mongoose");
 const bcrypt      = require("bcryptjs");
 const Tenant      = require("../models/Tenant");
 const User        = require("../models/User");
+const { webhookEnvKey } = require("../config/tenantWebhook");
 const Schedule    = require("../models/Schedule");
 const WpMessage   = require("../models/WpMessage");
 const FbMessage   = require("../models/FbMessage");
@@ -84,6 +85,9 @@ const getClients = async (req, res) => {
         category: t.category || "college",
         description: t.description || "",
         waWebhookUrl: t.wa_webhook_url || "",
+        // True when the server's .env supplies this client's webhook, which
+        // takes priority over whatever is on the record.
+        waWebhookFromEnv: !!process.env[webhookEnvKey(t.slug)],
         adminEmail: "",
         users: 0,
         messages: 0,

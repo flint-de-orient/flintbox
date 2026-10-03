@@ -3,6 +3,7 @@ const User   = require("../models/User");
 const Tenant = require("../models/Tenant");
 const { signToken } = require("../config/auth");
 const { runWithTenant, runUnscoped } = require("../config/tenantContext");
+const { webhookFor } = require("../config/tenantWebhook");
 
 // One Admin seeded per tenant (keyed by slug). Change these passwords after first
 // login. Add an entry here when you onboard a new tenant.
@@ -89,7 +90,7 @@ const login = async (req, res) => {
         // Outbound WhatsApp webhook for THIS client. Sent at login for the same
         // reason as the category: a client added from the admin panel can send
         // without anything being rebuilt.
-        tenant_webhook: tenant ? tenant.wa_webhook_url || "" : "",
+        tenant_webhook: webhookFor(tenant),
       },
     });
   } catch (err) {
