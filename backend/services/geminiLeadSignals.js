@@ -14,6 +14,8 @@ const {
   BUYING_INTENT_POINTS, EVALUATION_CRITERIA, VISIT_STAGES, NEGATIVE_POINTS,
 } = require("../config/leadScoring");
 
+const { readUsage } = require("./aiUsage");
+
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const DEFAULT_MODEL = "gemini-3.6-flash";
 
@@ -96,7 +98,7 @@ function conversationToText(messages) {
 /**
  * Extract signals from one contact's conversation.
  * @param {Array<{sender:string, message:string, image?:string}>} messages chronological
- * @returns {Promise<{signals:object, model:string}>}
+ * @returns {Promise<{signals:object, model:string, usage:object}>}
  */
 async function extractSignals(messages, { apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, signal } = {}) {
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set in backend/.env");
@@ -105,7 +107,7 @@ async function extractSignals(messages, { apiKey = process.env.GEMINI_API_KEY, m
   if (!transcript.trim()) {
     // Nothing the customer said — score it as an untouched lead rather than
     // paying for a call that has nothing to read.
-    return { signals: emptySignals(), model: "none" };
+    return { signals: emptySignals(), model: "none", usage: null };
   }
 
   const res = await fetch(ENDPOINT, {
@@ -152,7 +154,8 @@ async function extractSignals(messages, { apiKey = process.env.GEMINI_API_KEY, m
     throw new Error(`Gemini returned non-JSON: ${text.slice(0, 200)}`);
   }
 
-  return { signals: normalise(parsed), model };
+  // What it cost, so the platform panel can show usage per client.
+  return { signals: normalise(parsed), model, usage: readUsage(payload) };
 }
 
 const emptySignals = () => ({

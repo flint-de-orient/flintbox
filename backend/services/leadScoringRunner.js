@@ -18,6 +18,7 @@ const mongoose = require("mongoose");
 const { runWithTenant } = require("../config/tenantContext");
 const { scoreLead } = require("../config/leadScoring");
 const { extractSignals } = require("../services/geminiLeadSignals");
+const { recordUsage } = require("../services/aiUsage");
 const LeadScore = require("../models/LeadScore");
 const WpMessage = require("../models/WpMessage");
 
@@ -96,7 +97,17 @@ async function scoreContact(tenantId, number) {
       if (!messages.length) return null;
 
       const previous = await LeadScore.findOne({ channel: "whatsapp", contactId: number }).lean();
-      const { signals, model } = await extractSignals(messages);
+
+      let signals, model, usage;
+      try {
+        ({ signals, model, usage } = await extractSignals(messages));
+      } catch (err) {
+        // A rejected call still says something about this client's account.
+        await recordUsage({ feature: "lead_score", model: process.env.GEMINI_MODEL || "", failed: true });
+        throw err;
+      }
+      // Only a real call is billed; a conversation with nothing in it is not.
+      if (usage) await recordUsage({ feature: "lead_score", model, usage });
       const merged = mergeSignals(previous?.signals, signals);
       const result = scoreLead(merged);
 

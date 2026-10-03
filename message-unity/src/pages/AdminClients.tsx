@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Building2, Users, MessageSquare, CalendarCheck, Search, AlertCircle, Home,
-  ChevronDown, Contact as ContactIcon, Clock, Plus, Copy, } from "lucide-react";
+  ChevronDown, Contact as ContactIcon, Clock, Plus, Copy, Sparkles, } from "lucide-react";
 import { SquarePenIcon } from "@/components/icons/SquarePenIcon";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { Channel } from "@/data/mockLeads";
@@ -52,6 +52,14 @@ interface Client {
   waWebhookUrl: string;
   /** The server's .env supplies this one, and that wins over the record. */
   waWebhookFromEnv: boolean;
+  /** What this client's AI work has cost — lead scoring today. */
+  ai: {
+    calls_today: number; tokens_today: number;
+    calls_30d: number; tokens_30d: number;
+    input_30d: number; output_30d: number;
+    failures_30d: number;
+    models: { model: string; calls: number; tokens: number }[];
+  };
   adminEmail: string;
   users: number;
   messages: number;
@@ -66,6 +74,17 @@ interface Client {
 
 interface Totals {
   clients: number; users: number; messages: number; contacts: number; bookings: number;
+  ai_calls_30d: number; ai_tokens_30d: number;
+  ai_calls_today: number; ai_tokens_today: number;
+}
+
+/** 1.4M rather than 1,412,338 — the magnitude is what anyone reads here. */
+function compactTokens(n: number): string {
+  if (!n) return "0";
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return String(n);
 }
 
 const nf = new Intl.NumberFormat("en-IN");
@@ -289,12 +308,24 @@ export default function AdminClients() {
           </div>
 
           {totals && (
-            <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <StatTile label="Clients"  value={totals.clients}  icon={Building2} />
               <StatTile label="Users"    value={totals.users}    icon={Users} />
               <StatTile label="Messages" value={totals.messages} icon={MessageSquare} />
               <StatTile label="Contacts" value={totals.contacts} icon={ContactIcon} />
               <StatTile label="Bookings" value={totals.bookings} icon={CalendarCheck} />
+              {/* AI spend, 30 days, every client together. */}
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-white/60">
+                  <Sparkles className="h-3.5 w-3.5" /> AI tokens · 30d
+                </div>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white notranslate" translate="no">
+                  {compactTokens(totals.ai_tokens_30d)}
+                </p>
+                <p className="text-[10px] text-white/50">
+                  {nf.format(totals.ai_calls_30d)} calls · {compactTokens(totals.ai_tokens_today)} today
+                </p>
+              </div>
             </div>
           )}
         </header>
@@ -373,13 +404,14 @@ export default function AdminClients() {
                       {[
                         { label: "Users", value: c.users },
                         { label: "Messages", value: c.messages },
+                        { label: "AI tokens 30d", value: c.ai?.tokens_30d ?? 0, compact: true },
                       ].map((s) => (
                         <span key={s.label} className="text-right">
                           <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                             {s.label}
                           </span>
                           <span className="block text-lg font-bold tabular-nums notranslate" translate="no">
-                            {nf.format(s.value)}
+                            {s.compact ? compactTokens(s.value) : nf.format(s.value)}
                           </span>
                         </span>
                       ))}
@@ -389,6 +421,33 @@ export default function AdminClients() {
 
                   {open && (
                     <div className="space-y-4 border-t border-border bg-muted/20 p-4 md:p-5">
+                      {/* What this client's AI work cost. Lead scoring reads a
+                          WhatsApp chat when new messages arrive; nothing else
+                          in FlintBox calls a model. */}
+                      <div className="rounded-xl border border-border bg-background px-3.5 py-3">
+                        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <Sparkles className="h-3.5 w-3.5" /> AI usage · lead scoring
+                        </p>
+                        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                          {[
+                            { label: "Tokens today", value: compactTokens(c.ai?.tokens_today ?? 0) },
+                            { label: "Calls today", value: nf.format(c.ai?.calls_today ?? 0) },
+                            { label: "Tokens · 30d", value: compactTokens(c.ai?.tokens_30d ?? 0) },
+                            { label: "Calls · 30d", value: nf.format(c.ai?.calls_30d ?? 0) },
+                          ].map((s) => (
+                            <div key={s.label}>
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p>
+                              <p className="text-base font-bold tabular-nums notranslate" translate="no">{s.value}</p>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="mt-2 text-[11px] text-muted-foreground">
+                          {compactTokens(c.ai?.input_30d ?? 0)} in · {compactTokens(c.ai?.output_30d ?? 0)} out
+                          {c.ai?.models?.length ? ` · ${c.ai.models.map((m) => m.model).join(", ")}` : ""}
+                          {c.ai?.failures_30d ? ` · ${c.ai.failures_30d} failed call(s)` : ""}
+                        </p>
+                      </div>
+
                       {c.description && (
                         <div className="rounded-xl border border-border bg-background px-3.5 py-3">
                           <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">

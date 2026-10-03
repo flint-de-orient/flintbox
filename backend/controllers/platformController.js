@@ -3,6 +3,8 @@ const bcrypt      = require("bcryptjs");
 const Tenant      = require("../models/Tenant");
 const User        = require("../models/User");
 const { webhookEnvKey } = require("../config/tenantWebhook");
+const AiUsage = require("../models/AiUsage");
+const { today } = require("../services/aiUsage");
 const Schedule    = require("../models/Schedule");
 const WpMessage   = require("../models/WpMessage");
 const FbMessage   = require("../models/FbMessage");
@@ -55,6 +57,18 @@ const perTenantChannelStats = (Model, field) =>
 const emptyChannels = () =>
   CHANNELS.reduce((acc, c) => ({ ...acc, [c.channel]: { messages: 0, contacts: 0 } }), {});
 
+/** The YYYY-MM-DD of N days ago, matching how ai_usage stores its day. */
+const dayAgo = (n) => today(new Date(Date.now() - n * 864e5));
+
+/** Blank AI usage, so a client that has spent nothing still has the shape. */
+const emptyAi = () => ({
+  calls_today: 0, tokens_today: 0,
+  calls_30d: 0, tokens_30d: 0,
+  input_30d: 0, output_30d: 0,
+  failures_30d: 0,
+  models: [],
+});
+
 /**
  * GET /admin/clients — every client tenant with its headline figures.
  *
@@ -71,6 +85,23 @@ const getClients = async (req, res) => {
         { $group: { _id: "$tenant_id", projects: { $sum: 1 }, units: { $sum: { $size: { $ifNull: ["$units", []] } } } } },
       ]),
       ...CHANNELS.map((c) => perTenantChannelStats(c.Model, c.key)),
+    ]);
+
+    // AI spend per client: one grouped read over the last 30 days of rollups.
+    const aiRows = await AiUsage.aggregate([
+      { $match: { day: { $gte: dayAgo(29) } } },
+      {
+        $group: {
+          _id: { tenant: "$tenant_id", model: "$model" },
+          calls: { $sum: "$calls" },
+          failures: { $sum: "$failures" },
+          input: { $sum: "$input_tokens" },
+          output: { $sum: "$output_tokens" },
+          total: { $sum: "$total_tokens" },
+          calls_today: { $sum: { $cond: [{ $eq: ["$day", today()] }, "$calls", 0] } },
+          tokens_today: { $sum: { $cond: [{ $eq: ["$day", today()] }, "$total_tokens", 0] } },
+        },
+      },
     ]);
 
     // Seed one row per tenant, then fold every aggregate into it.
@@ -97,6 +128,8 @@ const getClients = async (req, res) => {
         units: 0,
         lastActivity: null,
         perChannel: emptyChannels(),
+        // What this client's AI work has cost, today and over 30 days.
+        ai: emptyAi(),
         // Which inbound channels this client has actually been wired up to.
         channelsConfigured: {
           whatsapp:  !!t.wa_phone_number_id,
@@ -136,6 +169,19 @@ const getClients = async (req, res) => {
       }
     });
 
+    for (const r of aiRows) {
+      const row = rows.get(key(r._id.tenant));
+      if (!row) continue;
+      row.ai.calls_30d += r.calls;
+      row.ai.failures_30d += r.failures;
+      row.ai.input_30d += r.input;
+      row.ai.output_30d += r.output;
+      row.ai.tokens_30d += r.total;
+      row.ai.calls_today += r.calls_today;
+      row.ai.tokens_today += r.tokens_today;
+      if (r._id.model) row.ai.models.push({ model: r._id.model, calls: r.calls, tokens: r.total });
+    }
+
     const clients = [...rows.values()].sort((a, b) => b.messages - a.messages);
 
     return res.json({
@@ -146,6 +192,10 @@ const getClients = async (req, res) => {
         messages: clients.reduce((n, c) => n + c.messages, 0),
         contacts: clients.reduce((n, c) => n + c.contacts, 0),
         bookings: clients.reduce((n, c) => n + c.bookings, 0),
+        ai_calls_30d:  clients.reduce((n, c) => n + c.ai.calls_30d, 0),
+        ai_tokens_30d: clients.reduce((n, c) => n + c.ai.tokens_30d, 0),
+        ai_calls_today:  clients.reduce((n, c) => n + c.ai.calls_today, 0),
+        ai_tokens_today: clients.reduce((n, c) => n + c.ai.tokens_today, 0),
       },
     });
   } catch (err) {
