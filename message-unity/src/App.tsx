@@ -21,6 +21,7 @@ import Contacts from "./pages/Contacts";
 import RealEstateCustomers from "./pages/RealEstateCustomers";
 import Templates from "./pages/Templates";
 import AdminTemplates from "./pages/AdminTemplates";
+import AdminClientDetail from "./pages/AdminClientDetail";
 import Schedule from "./pages/Schedule";
 import EasymakanSchedule from "./pages/EasymakanSchedule";
 import ScheduleLeads from "./pages/ScheduleLeads";
@@ -105,6 +106,7 @@ const App = () => (
               {/* Platform panel — the guard on /admin/clients is what actually
                   enforces this; the route only decides what renders. */}
               <Route path="/clients"        element={<AdminRoute><AdminClients /></AdminRoute>} />
+              <Route path="/clients/:id"    element={<AdminRoute><AdminClientDetail /></AdminRoute>} />
               {/* Template verification: the server allows /admin/templates only
                   for the platform account, so a client lands on an empty page. */}
               <Route path="/template-requests" element={<AdminRoute><AdminTemplates /></AdminRoute>} />

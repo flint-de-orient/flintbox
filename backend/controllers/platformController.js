@@ -204,6 +204,75 @@ const getClients = async (req, res) => {
   }
 };
 
+/**
+ * GET /admin/clients/:id/usage?range=day|week|month
+ *
+ * One client's AI spend, day by day, for the window asked for. The series is
+ * returned with a row for every day in the window — including the quiet ones —
+ * so a chart or table needs no gap-filling of its own.
+ */
+const RANGE_DAYS = { day: 1, week: 7, month: 30 };
+
+const getClientUsage = async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) return res.status(400).json({ error: "Invalid client id" });
+
+  const range = RANGE_DAYS[String(req.query.range || "month")] ? String(req.query.range || "month") : "month";
+  const days = RANGE_DAYS[range];
+
+  try {
+    const tenant = await Tenant.findById(id).select("name slug").lean();
+    if (!tenant) return res.status(404).json({ error: "Client not found" });
+
+    const from = dayAgo(days - 1);
+    const rows = await AiUsage.find({ tenant_id: tenant._id, day: { $gte: from } }).lean();
+
+    // Every day in the window, oldest first, zeros included.
+    const byDay = new Map();
+    for (let i = days - 1; i >= 0; i--) byDay.set(dayAgo(i), { day: dayAgo(i), calls: 0, tokens: 0, input: 0, output: 0, failures: 0 });
+
+    const models = new Map();
+    const totals = { calls: 0, tokens: 0, input: 0, output: 0, failures: 0 };
+
+    for (const r of rows) {
+      const slot = byDay.get(r.day);
+      if (slot) {
+        slot.calls += r.calls || 0;
+        slot.tokens += r.total_tokens || 0;
+        slot.input += r.input_tokens || 0;
+        slot.output += r.output_tokens || 0;
+        slot.failures += r.failures || 0;
+      }
+      totals.calls += r.calls || 0;
+      totals.tokens += r.total_tokens || 0;
+      totals.input += r.input_tokens || 0;
+      totals.output += r.output_tokens || 0;
+      totals.failures += r.failures || 0;
+
+      if (r.model) {
+        const m = models.get(r.model) ?? { model: r.model, calls: 0, tokens: 0 };
+        m.calls += r.calls || 0;
+        m.tokens += r.total_tokens || 0;
+        models.set(r.model, m);
+      }
+    }
+
+    return res.json({
+      client: { _id: String(tenant._id), name: tenant.name, slug: tenant.slug },
+      range,
+      days,
+      from,
+      to: today(),
+      totals,
+      series: [...byDay.values()],
+      models: [...models.values()].sort((a, b) => b.tokens - a.tokens),
+    });
+  } catch (err) {
+    console.error("[GET /admin/clients/:id/usage] ERROR:", err.message);
+    return res.status(500).json({ error: "Failed to load usage" });
+  }
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Client onboarding
 //
@@ -342,4 +411,4 @@ const updateClient = async (req, res) => {
   }
 };
 
-module.exports = { getClients, createClient, updateClient };
+module.exports = { getClients, getClientUsage, createClient, updateClient };

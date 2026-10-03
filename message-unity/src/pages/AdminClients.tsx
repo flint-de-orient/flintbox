@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Building2, Users, MessageSquare, CalendarCheck, Search, AlertCircle, Home,
-  ChevronDown, Contact as ContactIcon, Clock, Plus, Copy, Sparkles, } from "lucide-react";
-import { SquarePenIcon } from "@/components/icons/SquarePenIcon";
-import { ChannelIcon } from "@/components/ChannelIcon";
+  ChevronRight, Contact as ContactIcon, Plus, Sparkles, } from "lucide-react";
 import { Channel } from "@/data/mockLeads";
-import { bookingUrl, TenantCategory } from "@/lib/tenant";
+import { TenantCategory } from "@/lib/tenant";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -90,17 +89,7 @@ function compactTokens(n: number): string {
 const nf = new Intl.NumberFormat("en-IN");
 
 // "3 days ago" style, falling back to a date once it stops being useful.
-function relativeDay(iso: string | null) {
-  if (!iso) return "No activity yet";
-  const then = new Date(iso);
-  if (isNaN(then.getTime())) return "—";
-  const days = Math.floor((Date.now() - then.getTime()) / 86_400_000);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 30) return `${days} days ago`;
-  return then.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-}
-
+// One headline figure in the page header.
 function StatTile({ label, value, icon: Icon }: { label: string; value: number; icon: React.ElementType }) {
   return (
     <div className="rounded-xl bg-white/10 px-3.5 py-3 ring-1 ring-white/10 backdrop-blur">
@@ -108,18 +97,6 @@ function StatTile({ label, value, icon: Icon }: { label: string; value: number; 
         <Icon className="h-3.5 w-3.5" /> {label}
       </div>
       <p className="mt-1 text-2xl font-bold tabular-nums notranslate" translate="no">{nf.format(value)}</p>
-    </div>
-  );
-}
-
-// One figure inside an expanded client's detail grid.
-function Metric({ label, value, icon: Icon }: { label: string; value: string; icon: React.ElementType }) {
-  return (
-    <div className="rounded-xl border border-border bg-background px-3.5 py-3">
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" /> {label}
-      </div>
-      <p className="mt-1 break-words text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }
@@ -142,19 +119,12 @@ export default function AdminClients() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState<string | null>(null);
 
   // Add-client dialog
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
-
-  // Edit dialog (rename / reset password)
-  const [editing, setEditing] = useState<Client | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editPassword, setEditPassword] = useState("");
-  const [editWebhook, setEditWebhook] = useState("");
 
   const load = async () => {
     try {
@@ -216,48 +186,6 @@ export default function AdminClients() {
       load();
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Failed to create client");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const openEdit = (c: Client) => {
-    setEditing(c);
-    setEditName(c.name);
-    setEditPassword("");
-    setEditWebhook(c.waWebhookUrl || "");
-    setFormError("");
-  };
-
-  const saveEdit = async () => {
-    if (!editing) return;
-    setFormError("");
-    const body: { name?: string; password?: string; waWebhookUrl?: string } = {};
-    if (editName.trim() && editName.trim() !== editing.name) body.name = editName.trim();
-    if (editWebhook.trim() !== (editing.waWebhookUrl || "")) body.waWebhookUrl = editWebhook.trim();
-    if (editPassword) {
-      if (editPassword.length < 6) return setFormError("Password must be at least 6 characters.");
-      body.password = editPassword;
-    }
-    if (!Object.keys(body).length) { setEditing(null); return; }
-    setSaving(true);
-    try {
-      const res = await fetch(`${API}/admin/clients/${editing._id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || "Failed to update client");
-      toast.success(
-        body.password ? "Password reset"
-        : body.waWebhookUrl !== undefined ? "WhatsApp sending updated"
-        : "Client renamed"
-      );
-      setEditing(null);
-      load();
-    } catch (e) {
-      setFormError(e instanceof Error ? e.message : "Failed to update client");
     } finally {
       setSaving(false);
     }
@@ -364,179 +292,54 @@ export default function AdminClients() {
           </div>
         ) : (
           <div className="space-y-3">
-            {visible.map((c) => {
-              const open = expanded === c._id;
-              return (
-                <div key={c._id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                  <button
-                    onClick={() => setExpanded(open ? null : c._id)}
-                    aria-expanded={open}
-                    className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 text-left transition-colors hover:bg-muted/40 md:px-5"
-                  >
-                    <span
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white shadow-sm"
-                      style={{ background: "linear-gradient(135deg, #10B981, #34d399)" }}
-                    >
-                      {c.name.slice(0, 2).toUpperCase()}
-                    </span>
+            {visible.map((c) => (
+              <Link
+                key={c._id}
+                to={`/clients/${c._id}`}
+                className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-muted/40 md:px-5"
+              >
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white shadow-sm"
+                  style={{ background: "linear-gradient(135deg, #10B981, #34d399)" }}
+                >
+                  {c.name.slice(0, 2).toUpperCase()}
+                </span>
 
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="truncate text-sm font-bold text-foreground">{c.name}</span>
-                        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                          {c.slug}
-                        </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-sm font-bold text-foreground">{c.name}</span>
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                      {c.slug}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    {c.adminEmail || "No admin user"}
+                  </span>
+                </span>
+
+                <span className="hidden shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 sm:block dark:bg-emerald-950/40 dark:text-emerald-400">
+                  {categoryLabel(c.category)}
+                </span>
+
+                <span className="flex shrink-0 items-center gap-4 sm:gap-6">
+                  {[
+                    { label: "Users", value: nf.format(c.users) },
+                    { label: "Messages", value: nf.format(c.messages) },
+                    { label: "AI tokens 30d", value: compactTokens(c.ai?.tokens_30d ?? 0) },
+                  ].map((s) => (
+                    <span key={s.label} className="text-right">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {s.label}
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {c.adminEmail || "No admin user"}
-                      </span>
-                      <span className="mt-1 block truncate font-mono text-[11px] text-muted-foreground">
-                        {c._id}
+                      <span className="block text-base font-bold tabular-nums notranslate" translate="no">
+                        {s.value}
                       </span>
                     </span>
-
-                    <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                      {categoryLabel(c.category)}
-                    </span>
-
-                    {/* Headline figures, in the order asked for */}
-                    <span className="flex shrink-0 items-center gap-4 sm:gap-6">
-                      {[
-                        { label: "Users", value: c.users },
-                        { label: "Messages", value: c.messages },
-                        { label: "AI tokens 30d", value: c.ai?.tokens_30d ?? 0, compact: true },
-                      ].map((s) => (
-                        <span key={s.label} className="text-right">
-                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                            {s.label}
-                          </span>
-                          <span className="block text-lg font-bold tabular-nums notranslate" translate="no">
-                            {s.compact ? compactTokens(s.value) : nf.format(s.value)}
-                          </span>
-                        </span>
-                      ))}
-                      <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-                    </span>
-                  </button>
-
-                  {open && (
-                    <div className="space-y-4 border-t border-border bg-muted/20 p-4 md:p-5">
-                      {/* What this client's AI work cost. Lead scoring reads a
-                          WhatsApp chat when new messages arrive; nothing else
-                          in FlintBox calls a model. */}
-                      <div className="rounded-xl border border-border bg-background px-3.5 py-3">
-                        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          <Sparkles className="h-3.5 w-3.5" /> AI usage · lead scoring
-                        </p>
-                        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          {[
-                            { label: "Tokens today", value: compactTokens(c.ai?.tokens_today ?? 0) },
-                            { label: "Calls today", value: nf.format(c.ai?.calls_today ?? 0) },
-                            { label: "Tokens · 30d", value: compactTokens(c.ai?.tokens_30d ?? 0) },
-                            { label: "Calls · 30d", value: nf.format(c.ai?.calls_30d ?? 0) },
-                          ].map((s) => (
-                            <div key={s.label}>
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p>
-                              <p className="text-base font-bold tabular-nums notranslate" translate="no">{s.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="mt-2 text-[11px] text-muted-foreground">
-                          {compactTokens(c.ai?.input_30d ?? 0)} in · {compactTokens(c.ai?.output_30d ?? 0)} out
-                          {c.ai?.models?.length ? ` · ${c.ai.models.map((m) => m.model).join(", ")}` : ""}
-                          {c.ai?.failures_30d ? ` · ${c.ai.failures_30d} failed call(s)` : ""}
-                        </p>
-                      </div>
-
-                      {c.description && (
-                        <div className="rounded-xl border border-border bg-background px-3.5 py-3">
-                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                            Business description
-                          </p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{c.description}</p>
-                        </div>
-                      )}
-
-                      <div className={`grid grid-cols-2 gap-3 ${c.category === "realestate" ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
-                        <Metric label="Admin email"   value={c.adminEmail || "—"} icon={Users} />
-                        {c.category === "realestate" && (
-                          <Metric
-                            label="Projects"
-                            value={`${nf.format(c.projects ?? 0)} · ${nf.format(c.units ?? 0)} ${c.units === 1 ? "unit" : "units"}`}
-                            icon={Home}
-                          />
-                        )}
-                        <Metric label="Contacts"      value={nf.format(c.contacts)} icon={ContactIcon} />
-                        <Metric label="Bookings"      value={nf.format(c.bookings)} icon={CalendarCheck} />
-                        <Metric label="Last activity" value={relativeDay(c.lastActivity)} icon={Clock} />
-                      </div>
-
-                      <div>
-                        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Messages by channel
-                        </p>
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          {CHANNELS.map((ch) => {
-                            const s = c.perChannel?.[ch] ?? { messages: 0, contacts: 0 };
-                            return (
-                              <div key={ch} className="rounded-xl border border-border bg-background px-3.5 py-3">
-                                <div className="flex items-center gap-2">
-                                  <ChannelIcon channel={ch} className="h-4 w-4" />
-                                  <span className="text-xs font-semibold capitalize text-foreground">{ch}</span>
-                                </div>
-                                <p className="mt-1.5 text-lg font-bold tabular-nums notranslate" translate="no">
-                                  {nf.format(s.messages)}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                  {nf.format(s.contacts)} contact{s.contacts === 1 ? "" : "s"}
-                                  {ch !== "email" && !c.channelsConfigured[ch as "whatsapp" | "facebook" | "instagram"] && (
-                                    <span className="ml-1 text-amber-600 dark:text-amber-400">· not wired</span>
-                                  )}
-                                </p>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Identity + the client's own public booking link */}
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        {[
-                          { label: "Tenant id", value: c._id },
-                          { label: "Tenant slug", value: c.slug },
-                          { label: "Booking link", value: bookingUrl(c.slug, c.category) },
-                        ].map((f) => (
-                          <div key={f.label} className="rounded-xl border border-border bg-background px-3.5 py-3">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{f.label}</p>
-                            <div className="mt-1 flex items-center gap-2">
-                              <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground" title={f.value}>{f.value}</code>
-                              <button
-                                onClick={() => copy(f.value, f.label)}
-                                className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
-                                aria-label={`Copy ${f.label}`}
-                                title={`Copy ${f.label}`}
-                              >
-                                <Copy className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="outline" size="sm" className="gap-2" onClick={() => openEdit(c)}>
-                          <SquarePenIcon className="h-3.5 w-3.5" /> Edit client
-                        </Button>
-                        <p className="text-[11px] text-muted-foreground">
-                          {c.createdAt && <>Onboarded {new Date(c.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · </>}
-                          Slug and category are fixed after creation — they are baked into booking links and webhook routing.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                  ))}
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </span>
+              </Link>
+            ))}
           </div>
         )}
       </div>
@@ -674,52 +477,6 @@ export default function AdminClients() {
       </Dialog>
 
       {/* ── Rename / reset password ────────────────────────────────────── */}
-      <Dialog open={!!editing} onOpenChange={(o) => !saving && !o && setEditing(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>{editing?.name}</DialogTitle></DialogHeader>
-
-          <div className="space-y-4">
-            <div>
-              <label className={labelCls}>Client name</label>
-              <input className={fieldCls} value={editName} onChange={(e) => setEditName(e.target.value)} />
-            </div>
-            <div>
-              <label className={labelCls}>WhatsApp send webhook</label>
-              <input
-                className={fieldCls}
-                placeholder="https://n8n.example.com/webhook/their-flow"
-                value={editWebhook}
-                onChange={(e) => setEditWebhook(e.target.value)}
-              />
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {editing?.waWebhookFromEnv
-                  ? "This client's webhook comes from the server's .env, which takes priority over anything typed here."
-                  : "Empty turns sending off for this client. They see it after their next login."}
-              </p>
-            </div>
-            <div>
-              <label className={labelCls}>New password for {editing?.adminEmail || "the admin"}</label>
-              <input
-                className={fieldCls}
-                type="text"
-                placeholder="Leave blank to keep the current one"
-                value={editPassword}
-                onChange={(e) => setEditPassword(e.target.value)}
-              />
-            </div>
-            {formError && (
-              <p className="flex items-center gap-1.5 text-xs font-medium text-red-500">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {formError}
-              </p>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>Cancel</Button>
-            <Button onClick={saveEdit} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
