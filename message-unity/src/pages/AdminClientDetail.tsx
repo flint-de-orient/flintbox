@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  AlertCircle, ArrowLeft, CalendarCheck, Clock, Contact as ContactIcon, Copy, Home, Loader2,
+  AlertCircle, ArrowLeft, CalendarCheck, Check, Clock, Contact as ContactIcon, Copy, Home, Loader2,
   Sparkles, Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -467,43 +467,95 @@ export default function AdminClientDetail() {
 
       {/* ── Edit ── */}
       <Dialog open={editing} onOpenChange={(o) => !saving && setEditing(o)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>{client.name}</DialogTitle></DialogHeader>
+        <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-lg">
+          <DialogHeader className="space-y-1 border-b border-border px-5 pb-4 pt-5 text-left">
+            <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
+              {client.name}
+              <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+                {client.slug}
+              </span>
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground">{client.adminEmail || "No admin user"}</p>
+          </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="space-y-5 px-5 py-5">
+            {/* ── Name ── */}
             <div>
-              <label className={labelCls}>Client name</label>
-              <input className={fieldCls} value={editName} onChange={(e) => setEditName(e.target.value)} />
+              <label className={labelCls} htmlFor="ec-name">Client name</label>
+              <input id="ec-name" className={fieldCls} value={editName} onChange={(e) => setEditName(e.target.value)} />
             </div>
+
+            {/* ── Which product they are on ── */}
             <div>
-              <label className={labelCls}>Category — which interface they get</label>
-              <select
-                className={fieldCls}
-                value={editCategory}
-                onChange={(e) => setEditCategory(e.target.value as Exclude<TenantCategory, "platform">)}
-              >
-                {SELLABLE.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label} — {c.note}</option>
-                ))}
-              </select>
+              <p className={labelCls}>Category — which interface they get</p>
+              <div className="grid gap-1.5">
+                {SELLABLE.map((c) => {
+                  const active = editCategory === c.value;
+                  return (
+                    <button
+                      key={c.value}
+                      type="button"
+                      onClick={() => setEditCategory(c.value)}
+                      className={cn(
+                        "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors",
+                        active ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                          active ? "border-primary bg-primary text-primary-foreground" : "border-border"
+                        )}
+                      >
+                        {active && <Check className="h-[11px] w-[11px]" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold">{c.label}</span>
+                        <span className="block text-[11px] text-muted-foreground">{c.note}</span>
+                      </span>
+                      {client.category === c.value && (
+                        <span className="ml-auto shrink-0 self-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                          Current
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
               {editCategory !== client.category && (
-                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
-                  Their screens change at their next page load. The slug stays as it is, so inbound
-                  messages keep arriving
-                  {bookingUrl(client.slug, editCategory) !== bookingUrl(client.slug, client.category) ? (
-                    <>
-                      {" — but their public booking link moves to "}
-                      <code className="font-mono">{bookingUrl(client.slug, editCategory)}</code>.
-                    </>
-                  ) : (
-                    ", and their booking link is unchanged."
-                  )}
+                <p className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                  <AlertCircle className="mt-px h-[14px] w-[14px] shrink-0" />
+                  <span>
+                    Their screens change at their next page load. The slug stays as it is, so inbound
+                    messages keep arriving
+                    {bookingUrl(client.slug, editCategory) !== bookingUrl(client.slug, client.category) ? (
+                      <>
+                        {" — but their public booking link moves to "}
+                        <code className="font-mono">{bookingUrl(client.slug, editCategory)}</code>.
+                      </>
+                    ) : (
+                      ", and their booking link is unchanged."
+                    )}
+                  </span>
                 </p>
               )}
             </div>
+
+            {/* ── Sending ── */}
             <div>
-              <label className={labelCls}>WhatsApp send webhook</label>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <label className="text-xs font-semibold text-muted-foreground" htmlFor="ec-webhook">
+                  WhatsApp send webhook
+                </label>
+                {client.waWebhookFromEnv && (
+                  <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                    Set in the server .env
+                  </span>
+                )}
+              </div>
               <input
+                id="ec-webhook"
                 className={fieldCls}
                 placeholder="https://n8n.example.com/webhook/their-flow"
                 value={editWebhook}
@@ -511,30 +563,52 @@ export default function AdminClientDetail() {
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {client.waWebhookFromEnv
-                  ? "This client's webhook comes from the server's .env, which takes priority over anything typed here."
-                  : "Empty turns sending off for this client. They see it after their next login."}
+                  ? "The .env entry wins over anything typed here."
+                  : "Empty turns sending off for this client."}
               </p>
             </div>
-            <div>
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 accent-primary"
-                  checked={editScoring}
-                  onChange={(e) => setEditScoring(e.target.checked)}
-                />
-                <span>
-                  Read this client&apos;s chats and score their leads
-                  <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
-                    The scheme reads property enquiries. Off for anyone else — no scores, and no
-                    model calls to pay for.
+
+            {/* ── Lead scoring ── */}
+            <label
+              className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors",
+                editScoring ? "border-primary/40 bg-primary/5" : "border-border hover:bg-muted/50"
+              )}
+            >
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                checked={editScoring}
+                onChange={(e) => setEditScoring(e.target.checked)}
+              />
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                  Read their chats and score their leads
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                      editScoring
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        : "border-border bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {editScoring ? "On" : "Off"}
                   </span>
                 </span>
-              </label>
-            </div>
+                <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
+                  The scheme reads property enquiries. Off for anyone else — no scores, and no model
+                  calls to pay for.
+                </span>
+              </span>
+            </label>
+
+            {/* ── Access ── */}
             <div>
-              <label className={labelCls}>New password for {client.adminEmail || "the admin"}</label>
+              <label className={labelCls} htmlFor="ec-password">
+                New password for {client.adminEmail || "the admin"}
+              </label>
               <input
+                id="ec-password"
                 className={fieldCls}
                 type="text"
                 placeholder="Leave blank to keep the current one"
@@ -542,6 +616,7 @@ export default function AdminClientDetail() {
                 onChange={(e) => setEditPassword(e.target.value)}
               />
             </div>
+
             {formError && (
               <p className="flex items-center gap-1.5 text-xs font-medium text-red-500">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {formError}
@@ -549,7 +624,7 @@ export default function AdminClientDetail() {
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2 border-t border-border px-5 py-3.5">
             <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>Cancel</Button>
             <Button onClick={saveEdit} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
           </DialogFooter>
