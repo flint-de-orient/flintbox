@@ -28,7 +28,7 @@ const adminNav: { to: string; label: string; icon: typeof BookOpen; siteVisitOnl
   { to: "/dashboard",      label: "Dashboard",      icon: LayoutDashboard },
   { to: "/leads",          label: "Leads Box",       icon: BookOpen },
   { to: "/inbox",          label: "Unified Inbox",   icon: InboxIcon },
-  { to: "/inbox/customers", label: "Customers",      icon: UserCheck, siteVisitOnly: true },
+  { to: "/inbox/customers", label: "Customers",      icon: UserCheck },
   { to: "/contacts",       label: "Contacts",        icon: Users },
   { to: "/settings",       label: "Settings",        icon: SettingsIcon },
   { to: "/templates",      label: "Template",        icon: LayoutTemplate },

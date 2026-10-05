@@ -18,7 +18,7 @@ import EmailInbox from "./pages/EmailInbox";
 import WhatsAppInbox from "./pages/WhatsAppInbox";
 import FacebookInbox from "./pages/FacebookInbox";
 import Contacts from "./pages/Contacts";
-import RealEstateCustomers from "./pages/RealEstateCustomers";
+import ClientCustomers from "./pages/ClientCustomers";
 import Templates from "./pages/Templates";
 import AdminTemplates from "./pages/AdminTemplates";
 import AdminClientDetail from "./pages/AdminClientDetail";
@@ -117,7 +117,7 @@ const App = () => (
               <Route path="/inbox/email"    element={<EmailInbox />} />
               <Route path="/inbox/facebook" element={<FacebookInbox />} />
               {/* Real-estate clients only — the sidebar hides it for everyone else. */}
-              <Route path="/inbox/customers" element={<RealEstateCustomers />} />
+              <Route path="/inbox/customers" element={<ClientCustomers />} />
               <Route path="/inbox/:channel" element={<Inbox />} />
               <Route path="/contacts"       element={<Contacts />} />
               <Route path="/settings"       element={<Settings />} />

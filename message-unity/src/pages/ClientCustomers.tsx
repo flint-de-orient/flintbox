@@ -44,7 +44,12 @@ const emptyDraft = () => ({
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 
-export default function RealEstateCustomers() {
+/**
+ * The people this client has already sold to — added by hand, imported from a
+ * spreadsheet, or carried over when a contact is marked closed won. Every
+ * client keeps one, whatever they sell.
+ */
+export default function ClientCustomers() {
   const navigate = useNavigate();
   const author = localStorage.getItem("userName") || "";
 
