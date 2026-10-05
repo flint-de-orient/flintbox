@@ -44,13 +44,29 @@ const pricingConfigured = () =>
 const currency = () => process.env.AI_CURRENCY || "USD";
 
 /**
- * Cost of one usage row. Returns null when that model has no rate, so a caller
- * can tell "free" from "we do not know".
+ * Cost of one usage row.
+ *
+ * Returns null when that model has no rate, so a caller can tell "free" from
+ * "we do not know". When the provider reported a total but no input/output
+ * split, the total is priced at the input rate and flagged approximate —
+ * output is a small share of a scoring call, so the figure is close, and
+ * saying "about" beats showing nothing.
  */
-function costOf({ model, input_tokens = 0, output_tokens = 0 }) {
+function costOf({ model, input_tokens = 0, output_tokens = 0, total_tokens = 0 }) {
   const { input, output } = rateFor(model);
   if (input === null && output === null) return null;
-  return ((input ?? 0) * input_tokens + (output ?? 0) * output_tokens) / PER_TOKENS;
+
+  const split = input_tokens + output_tokens;
+  if (split > 0) {
+    return {
+      amount: ((input ?? 0) * input_tokens + (output ?? 0) * output_tokens) / PER_TOKENS,
+      approximate: false,
+    };
+  }
+  if (total_tokens > 0) {
+    return { amount: ((input ?? output) * total_tokens) / PER_TOKENS, approximate: true };
+  }
+  return { amount: 0, approximate: false };
 }
 
 module.exports = { priceEnvKey, rateFor, costOf, currency, pricingConfigured };

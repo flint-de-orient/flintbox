@@ -78,7 +78,7 @@ interface Usage {
   days: number;
   currency: string;
   pricing_configured: boolean;
-  totals: { calls: number; tokens: number; input: number; output: number; failures: number; cost: number | null };
+  totals: { calls: number; tokens: number; input: number; output: number; failures: number; cost: number | null; cost_approximate?: boolean };
   series: { day: string; calls: number; tokens: number; input: number; output: number; failures: number; cost: number | null }[];
   models: { model: string; calls: number; tokens: number; cost: number | null }[];
 }
@@ -304,7 +304,7 @@ export default function AdminClientDetail() {
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   usage.pricing_configured
-                    ? { label: "Cost", value: money(usage.totals.cost, usage.currency) }
+                    ? { label: "Cost", value: (usage.totals.cost_approximate ? "≈" : "") + money(usage.totals.cost, usage.currency) }
                     : { label: "Output", value: compactTokens(usage.totals.output) },
                   { label: "Tokens", value: compactTokens(usage.totals.tokens) },
                   { label: "Calls", value: nf.format(usage.totals.calls) },

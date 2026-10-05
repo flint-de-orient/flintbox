@@ -8,23 +8,66 @@ const AiUsage = require("../models/AiUsage");
  * the call counted with zero tokens rather than throw inside a scoring run.
  */
 
-const firstNumber = (...values) => {
-  for (const v of values) {
-    const n = Number(v);
-    if (Number.isFinite(n) && n >= 0) return n;
-  }
-  return 0;
-};
+const isNum = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
-/** Pull input/output/total tokens out of whatever the provider returned. */
+/**
+ * Which of the three figures a key is talking about, if any.
+ *
+ * `parent` is the key this number sits under, so both spellings work:
+ *   { promptTokenCount: 2800 }        → key says "token"
+ *   { tokens: { input: 2800 } }       → the parent does
+ */
+function classify(key, parent = "") {
+  const k = String(key).toLowerCase();
+  const inTokenBlock = /token/.test(k) || /token|usage/.test(String(parent).toLowerCase());
+  if (!inTokenBlock) return null;
+  if (/cach|reason|thought|thinking|detail|billable/.test(k)) return null;  // parts of the others
+  if (/total/.test(k)) return "total";
+  if (/input|prompt/.test(k)) return "input";
+  if (/output|candidate|completion|response/.test(k)) return "output";
+  return null;
+}
+
+/**
+ * Pull input/output/total tokens out of whatever the provider returned.
+ *
+ * Providers keep moving these: usage, usageMetadata, meta.usage, and nested
+ * objects below those. Rather than listing every spelling, walk the reply and
+ * take the first number whose key says what it is — so a shape that changes
+ * next month still reports, instead of silently recording zero.
+ */
 function readUsage(payload) {
-  const u = payload?.usage ?? payload?.usage_metadata ?? payload?.usageMetadata ?? payload?.meta?.usage ?? {};
-  const input = firstNumber(u.input_tokens, u.inputTokens, u.prompt_tokens, u.promptTokenCount, u.prompt_token_count);
-  const output = firstNumber(
-    u.output_tokens, u.outputTokens, u.completion_tokens, u.candidatesTokenCount, u.candidates_token_count
-  );
-  const total = firstNumber(u.total_tokens, u.totalTokens, u.totalTokenCount, u.total_token_count) || input + output;
-  return { input_tokens: input, output_tokens: output, total_tokens: total };
+  const found = { input: 0, output: 0, total: 0 };
+
+  const scan = (root) => {
+    const seen = new Set();
+    const walk = (node, depth, parent) => {
+      if (!node || typeof node !== "object" || depth > 4 || seen.has(node)) return;
+      seen.add(node);
+      for (const [key, value] of Object.entries(node)) {
+        if (isNum(value)) {
+          const kind = classify(key, parent);
+          if (kind && !found[kind]) found[kind] = value;
+        } else if (value && typeof value === "object") {
+          walk(value, depth + 1, key);
+        }
+      }
+    };
+    walk(root, 0, "usage");
+  };
+
+  // The usage block first; if it says nothing, the whole reply — some versions
+  // put the counts at the top level beside an empty usage object.
+  scan(payload?.usage ?? payload?.usage_metadata ?? payload?.usageMetadata ?? payload?.meta?.usage ?? {});
+  if (!found.input && !found.output && !found.total) scan(payload);
+
+  // A provider that reports only a total still gives us something to bill
+  // against; the split simply stays unknown.
+  const total = found.total || found.input + found.output;
+  if (process.env.AI_USAGE_DEBUG === "1") {
+    console.log("[ai-usage] parsed", JSON.stringify(found), "from", JSON.stringify(payload?.usage ?? payload?.usageMetadata ?? {}).slice(0, 300));
+  }
+  return { input_tokens: found.input, output_tokens: found.output, total_tokens: total };
 }
 
 /** The calendar day a usage row belongs to, in the server's timezone. */

@@ -69,7 +69,7 @@ const emptyAi = () => ({
   failures_30d: 0,
   // Money, when the server knows this model's rate; null when it does not, so
   // the panel can say "no rate set" instead of showing a confident zero.
-  cost_30d: null, cost_today: null,
+  cost_30d: null, cost_today: null, cost_approximate: false,
   models: [],
 });
 
@@ -185,12 +185,18 @@ const getClients = async (req, res) => {
       row.ai.tokens_30d += r.total;
       row.ai.calls_today += r.calls_today;
       row.ai.tokens_today += r.tokens_today;
-      const cost = costOf({ model: r._id.model, input_tokens: r.input, output_tokens: r.output });
-      if (cost !== null) row.ai.cost_30d = (row.ai.cost_30d ?? 0) + cost;
-      const costToday = costOf({ model: r._id.model, input_tokens: r.input_today, output_tokens: r.output_today });
-      if (costToday !== null) row.ai.cost_today = (row.ai.cost_today ?? 0) + costToday;
+      const cost = costOf({ model: r._id.model, input_tokens: r.input, output_tokens: r.output, total_tokens: r.total });
+      if (cost) {
+        row.ai.cost_30d = (row.ai.cost_30d ?? 0) + cost.amount;
+        if (cost.approximate) row.ai.cost_approximate = true;
+      }
+      const costToday = costOf({
+        model: r._id.model, input_tokens: r.input_today, output_tokens: r.output_today, total_tokens: r.tokens_today,
+      });
+      if (costToday) row.ai.cost_today = (row.ai.cost_today ?? 0) + costToday.amount;
 
-      if (r._id.model) row.ai.models.push({ model: r._id.model, calls: r.calls, tokens: r.total, cost });
+      if (r._id.model)
+        row.ai.models.push({ model: r._id.model, calls: r.calls, tokens: r.total, cost: cost ? cost.amount : null });
     }
 
     const clients = [...rows.values()].sort((a, b) => b.messages - a.messages);
@@ -252,7 +258,7 @@ const getClientUsage = async (req, res) => {
       byDay.set(dayAgo(i), { day: dayAgo(i), calls: 0, tokens: 0, input: 0, output: 0, failures: 0, cost: null });
 
     const models = new Map();
-    const totals = { calls: 0, tokens: 0, input: 0, output: 0, failures: 0, cost: null };
+    const totals = { calls: 0, tokens: 0, input: 0, output: 0, failures: 0, cost: null, cost_approximate: false };
 
     for (const r of rows) {
       const slot = byDay.get(r.day);
@@ -271,17 +277,23 @@ const getClientUsage = async (req, res) => {
 
       // Cost is worked out per row, because the rate belongs to the model and
       // a day can mix models.
-      const cost = costOf({ model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0 });
-      if (cost !== null) {
-        totals.cost = (totals.cost ?? 0) + cost;
-        if (slot) slot.cost = (slot.cost ?? 0) + cost;
+      const cost = costOf({
+        model: r.model,
+        input_tokens: r.input_tokens || 0,
+        output_tokens: r.output_tokens || 0,
+        total_tokens: r.total_tokens || 0,
+      });
+      if (cost) {
+        totals.cost = (totals.cost ?? 0) + cost.amount;
+        if (cost.approximate) totals.cost_approximate = true;
+        if (slot) slot.cost = (slot.cost ?? 0) + cost.amount;
       }
 
       if (r.model) {
         const m = models.get(r.model) ?? { model: r.model, calls: 0, tokens: 0, cost: null };
         m.calls += r.calls || 0;
         m.tokens += r.total_tokens || 0;
-        if (cost !== null) m.cost = (m.cost ?? 0) + cost;
+        if (cost) m.cost = (m.cost ?? 0) + cost.amount;
         models.set(r.model, m);
       }
     }

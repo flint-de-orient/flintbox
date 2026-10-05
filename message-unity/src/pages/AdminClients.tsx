@@ -58,7 +58,7 @@ interface Client {
     input_30d: number; output_30d: number;
     failures_30d: number;
     /** null when no rate is configured for the model used. */
-    cost_30d: number | null; cost_today: number | null;
+    cost_30d: number | null; cost_today: number | null; cost_approximate?: boolean;
     models: { model: string; calls: number; tokens: number; cost: number | null }[];
   };
   adminEmail: string;
@@ -351,7 +351,7 @@ export default function AdminClients() {
                     {
                       label: "AI · 30d",
                       value: totals?.pricing_configured
-                        ? money(c.ai?.cost_30d ?? null, totals.currency)
+                        ? (c.ai?.cost_approximate ? "≈" : "") + money(c.ai?.cost_30d ?? null, totals.currency)
                         : compactTokens(c.ai?.tokens_30d ?? 0),
                       sub: totals?.pricing_configured ? `${compactTokens(c.ai?.tokens_30d ?? 0)} tokens` : "",
                     },
