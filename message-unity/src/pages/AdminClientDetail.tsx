@@ -17,6 +17,13 @@ import { cn } from "@/lib/utils";
 const API = "/api-backend";
 const CHANNELS: Channel[] = ["whatsapp", "facebook", "instagram", "email"];
 
+const SELLABLE: { value: Exclude<TenantCategory, "platform">; label: string; note: string }[] = [
+  { value: "doctor", label: "Doctor / Clinic", note: "appointments, chambers and a patient booking form" },
+  { value: "realestate", label: "Real Estate", note: "listings, projects and site-visit booking" },
+  { value: "college", label: "College / Institute", note: "admissions and a student booking form" },
+  { value: "it", label: "IT / Software", note: "the plain lead interface — no visits or appointments" },
+];
+
 const CATEGORY_LABEL: Record<string, string> = {
   doctor: "Doctor / Clinic",
   realestate: "Real Estate",
@@ -142,6 +149,7 @@ export default function AdminClientDetail() {
   const [editWebhook, setEditWebhook] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [editScoring, setEditScoring] = useState(true);
+  const [editCategory, setEditCategory] = useState<Exclude<TenantCategory, "platform">>("realestate");
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -184,6 +192,7 @@ export default function AdminClientDetail() {
     setEditWebhook(client.waWebhookUrl || "");
     setEditPassword("");
     setEditScoring(client.leadScoringEnabled !== false);
+    setEditCategory((client.category === "platform" ? "realestate" : client.category) as Exclude<TenantCategory, "platform">);
     setFormError("");
     setEditing(true);
   };
@@ -191,10 +200,14 @@ export default function AdminClientDetail() {
   const saveEdit = async () => {
     if (!client) return;
     setFormError("");
-    const body: { name?: string; password?: string; waWebhookUrl?: string; leadScoringEnabled?: boolean } = {};
+    const body: {
+      name?: string; password?: string; waWebhookUrl?: string;
+      leadScoringEnabled?: boolean; category?: string;
+    } = {};
     if (editName.trim() && editName.trim() !== client.name) body.name = editName.trim();
     if (editWebhook.trim() !== (client.waWebhookUrl || "")) body.waWebhookUrl = editWebhook.trim();
     if (editScoring !== (client.leadScoringEnabled !== false)) body.leadScoringEnabled = editScoring;
+    if (editCategory !== client.category) body.category = editCategory;
     if (editPassword) {
       if (editPassword.length < 6) return setFormError("Password must be at least 6 characters.");
       body.password = editPassword;
@@ -211,7 +224,8 @@ export default function AdminClientDetail() {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Failed to update client");
       toast.success(
-        body.password ? "Password reset"
+        body.category ? `Moved to ${SELLABLE.find((c) => c.value === body.category)?.label}`
+        : body.password ? "Password reset"
         : body.leadScoringEnabled !== undefined
         ? `Lead scoring ${body.leadScoringEnabled ? "switched on" : "switched off"}`
         : body.waWebhookUrl !== undefined ? "WhatsApp sending updated"
@@ -460,6 +474,32 @@ export default function AdminClientDetail() {
             <div>
               <label className={labelCls}>Client name</label>
               <input className={fieldCls} value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls}>Category — which interface they get</label>
+              <select
+                className={fieldCls}
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value as Exclude<TenantCategory, "platform">)}
+              >
+                {SELLABLE.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label} — {c.note}</option>
+                ))}
+              </select>
+              {editCategory !== client.category && (
+                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                  Their screens change at their next page load. The slug stays as it is, so inbound
+                  messages keep arriving
+                  {bookingUrl(client.slug, editCategory) !== bookingUrl(client.slug, client.category) ? (
+                    <>
+                      {" — but their public booking link moves to "}
+                      <code className="font-mono">{bookingUrl(client.slug, editCategory)}</code>.
+                    </>
+                  ) : (
+                    ", and their booking link is unchanged."
+                  )}
+                </p>
+              )}
             </div>
             <div>
               <label className={labelCls}>WhatsApp send webhook</label>

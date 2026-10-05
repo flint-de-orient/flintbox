@@ -413,9 +413,13 @@ const createClient = async (req, res) => {
   }
 };
 
-// PATCH /admin/clients/:id — rename a client and/or reset its admin password.
-// Slug and category are deliberately NOT editable: the slug is baked into
-// booking links and inbound webhook routing.
+// PATCH /admin/clients/:id — rename a client, move it to another category,
+// change its send webhook, switch lead scoring, or reset its admin password.
+//
+// The SLUG stays fixed: it is baked into booking links and inbound webhook
+// routing, so changing it would break both. The category only decides which
+// interface the client sees, so it can move — a client that turns out to sell
+// software rather than flats should not need a new account.
 const updateClient = async (req, res) => {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) return res.status(400).json({ error: "Invalid client id" });
@@ -431,7 +435,14 @@ const updateClient = async (req, res) => {
   const leadScoringEnabled =
     req.body.leadScoringEnabled === undefined ? undefined : req.body.leadScoringEnabled === true;
 
-  if (name === undefined && password === undefined && waWebhookUrl === undefined && leadScoringEnabled === undefined)
+  const category = req.body.category === undefined ? undefined : String(req.body.category).trim();
+  if (category !== undefined && !CATEGORIES.includes(category))
+    return res.status(400).json({ error: `Category must be one of: ${CATEGORIES.join(", ")}` });
+
+  if (
+    name === undefined && password === undefined && waWebhookUrl === undefined &&
+    leadScoringEnabled === undefined && category === undefined
+  )
     return res.status(400).json({ error: "Nothing to update" });
   if (name !== undefined && !name) return res.status(400).json({ error: "Client name cannot be empty" });
   if (password !== undefined && password.length < 6)
@@ -447,6 +458,10 @@ const updateClient = async (req, res) => {
     if (name !== undefined) fields.name = name;
     if (waWebhookUrl !== undefined) fields.wa_webhook_url = waWebhookUrl;
     if (leadScoringEnabled !== undefined) fields.lead_scoring_enabled = leadScoringEnabled;
+    if (category !== undefined && category !== tenant.category) {
+      fields.category = category;
+      console.log(`[PATCH /admin/clients] "${tenant.slug}" moved from ${tenant.category} to ${category}`);
+    }
     if (Object.keys(fields).length) await Tenant.updateOne({ _id: tenant._id }, { $set: fields });
     // The scorer caches this per client; make it read the new answer.
     if (leadScoringEnabled !== undefined) forgetTenantFlag(tenant._id);
