@@ -5,6 +5,7 @@ const User        = require("../models/User");
 const { webhookEnvKey } = require("../config/tenantWebhook");
 const AiUsage = require("../models/AiUsage");
 const { today } = require("../services/aiUsage");
+const { costOf, currency, pricingConfigured } = require("../config/aiPricing");
 const Schedule    = require("../models/Schedule");
 const WpMessage   = require("../models/WpMessage");
 const FbMessage   = require("../models/FbMessage");
@@ -66,6 +67,9 @@ const emptyAi = () => ({
   calls_30d: 0, tokens_30d: 0,
   input_30d: 0, output_30d: 0,
   failures_30d: 0,
+  // Money, when the server knows this model's rate; null when it does not, so
+  // the panel can say "no rate set" instead of showing a confident zero.
+  cost_30d: null, cost_today: null,
   models: [],
 });
 
@@ -100,6 +104,8 @@ const getClients = async (req, res) => {
           total: { $sum: "$total_tokens" },
           calls_today: { $sum: { $cond: [{ $eq: ["$day", today()] }, "$calls", 0] } },
           tokens_today: { $sum: { $cond: [{ $eq: ["$day", today()] }, "$total_tokens", 0] } },
+          input_today: { $sum: { $cond: [{ $eq: ["$day", today()] }, "$input_tokens", 0] } },
+          output_today: { $sum: { $cond: [{ $eq: ["$day", today()] }, "$output_tokens", 0] } },
         },
       },
     ]);
@@ -179,7 +185,12 @@ const getClients = async (req, res) => {
       row.ai.tokens_30d += r.total;
       row.ai.calls_today += r.calls_today;
       row.ai.tokens_today += r.tokens_today;
-      if (r._id.model) row.ai.models.push({ model: r._id.model, calls: r.calls, tokens: r.total });
+      const cost = costOf({ model: r._id.model, input_tokens: r.input, output_tokens: r.output });
+      if (cost !== null) row.ai.cost_30d = (row.ai.cost_30d ?? 0) + cost;
+      const costToday = costOf({ model: r._id.model, input_tokens: r.input_today, output_tokens: r.output_today });
+      if (costToday !== null) row.ai.cost_today = (row.ai.cost_today ?? 0) + costToday;
+
+      if (r._id.model) row.ai.models.push({ model: r._id.model, calls: r.calls, tokens: r.total, cost });
     }
 
     const clients = [...rows.values()].sort((a, b) => b.messages - a.messages);
@@ -196,6 +207,14 @@ const getClients = async (req, res) => {
         ai_tokens_30d: clients.reduce((n, c) => n + c.ai.tokens_30d, 0),
         ai_calls_today:  clients.reduce((n, c) => n + c.ai.calls_today, 0),
         ai_tokens_today: clients.reduce((n, c) => n + c.ai.tokens_today, 0),
+        ai_cost_30d: pricingConfigured()
+          ? clients.reduce((n, c) => n + (c.ai.cost_30d ?? 0), 0)
+          : null,
+        ai_cost_today: pricingConfigured()
+          ? clients.reduce((n, c) => n + (c.ai.cost_today ?? 0), 0)
+          : null,
+        currency: currency(),
+        pricing_configured: pricingConfigured(),
       },
     });
   } catch (err) {
@@ -229,10 +248,11 @@ const getClientUsage = async (req, res) => {
 
     // Every day in the window, oldest first, zeros included.
     const byDay = new Map();
-    for (let i = days - 1; i >= 0; i--) byDay.set(dayAgo(i), { day: dayAgo(i), calls: 0, tokens: 0, input: 0, output: 0, failures: 0 });
+    for (let i = days - 1; i >= 0; i--)
+      byDay.set(dayAgo(i), { day: dayAgo(i), calls: 0, tokens: 0, input: 0, output: 0, failures: 0, cost: null });
 
     const models = new Map();
-    const totals = { calls: 0, tokens: 0, input: 0, output: 0, failures: 0 };
+    const totals = { calls: 0, tokens: 0, input: 0, output: 0, failures: 0, cost: null };
 
     for (const r of rows) {
       const slot = byDay.get(r.day);
@@ -249,10 +269,19 @@ const getClientUsage = async (req, res) => {
       totals.output += r.output_tokens || 0;
       totals.failures += r.failures || 0;
 
+      // Cost is worked out per row, because the rate belongs to the model and
+      // a day can mix models.
+      const cost = costOf({ model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0 });
+      if (cost !== null) {
+        totals.cost = (totals.cost ?? 0) + cost;
+        if (slot) slot.cost = (slot.cost ?? 0) + cost;
+      }
+
       if (r.model) {
-        const m = models.get(r.model) ?? { model: r.model, calls: 0, tokens: 0 };
+        const m = models.get(r.model) ?? { model: r.model, calls: 0, tokens: 0, cost: null };
         m.calls += r.calls || 0;
         m.tokens += r.total_tokens || 0;
+        if (cost !== null) m.cost = (m.cost ?? 0) + cost;
         models.set(r.model, m);
       }
     }
@@ -264,6 +293,8 @@ const getClientUsage = async (req, res) => {
       from,
       to: today(),
       totals,
+      currency: currency(),
+      pricing_configured: pricingConfigured(),
       series: [...byDay.values()],
       models: [...models.values()].sort((a, b) => b.tokens - a.tokens),
     });

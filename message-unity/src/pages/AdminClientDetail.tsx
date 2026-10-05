@@ -76,9 +76,28 @@ type Range = "day" | "week" | "month";
 interface Usage {
   range: Range;
   days: number;
-  totals: { calls: number; tokens: number; input: number; output: number; failures: number };
-  series: { day: string; calls: number; tokens: number; input: number; output: number; failures: number }[];
-  models: { model: string; calls: number; tokens: number }[];
+  currency: string;
+  pricing_configured: boolean;
+  totals: { calls: number; tokens: number; input: number; output: number; failures: number; cost: number | null };
+  series: { day: string; calls: number; tokens: number; input: number; output: number; failures: number; cost: number | null }[];
+  models: { model: string; calls: number; tokens: number; cost: number | null }[];
+}
+
+/**
+ * Money, in the currency the server bills in. null means no rate is configured
+ * for that model — saying so is better than printing a confident zero.
+ */
+function money(amount: number | null | undefined, currency: string): string {
+  if (amount === null || amount === undefined) return "—";
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: amount < 1 ? 4 : 2,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
 }
 
 const RANGES: { value: Range; label: string }[] = [
@@ -284,10 +303,12 @@ export default function AdminClientDetail() {
             <>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
+                  usage.pricing_configured
+                    ? { label: "Cost", value: money(usage.totals.cost, usage.currency) }
+                    : { label: "Output", value: compactTokens(usage.totals.output) },
                   { label: "Tokens", value: compactTokens(usage.totals.tokens) },
                   { label: "Calls", value: nf.format(usage.totals.calls) },
                   { label: "Input", value: compactTokens(usage.totals.input) },
-                  { label: "Output", value: compactTokens(usage.totals.output) },
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl border border-border bg-background px-3.5 py-3">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p>
@@ -298,10 +319,23 @@ export default function AdminClientDetail() {
 
               <p className="mt-2 text-[11px] text-muted-foreground">
                 {usage.models.length
-                  ? usage.models.map((m) => `${m.model}: ${nf.format(m.calls)} calls · ${compactTokens(m.tokens)} tokens`).join(" · ")
+                  ? usage.models
+                      .map((m) =>
+                        `${m.model}: ${nf.format(m.calls)} calls · ${compactTokens(m.tokens)} tokens` +
+                        (usage.pricing_configured ? ` · ${money(m.cost, usage.currency)}` : "")
+                      )
+                      .join(" · ")
                   : "No calls in this period."}
                 {usage.totals.failures ? ` · ${usage.totals.failures} rejected call(s)` : ""}
               </p>
+
+              {!usage.pricing_configured && usage.totals.tokens > 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Add <code className="font-mono">AI_PRICE_&lt;MODEL&gt;_INPUT</code> and{" "}
+                  <code className="font-mono">_OUTPUT</code> to the server&apos;s .env (per 1M tokens) to see
+                  this in money.
+                </p>
+              )}
 
               {/* Day by day, so a spike has a date against it. */}
               {usage.series.length > 1 && (
@@ -321,6 +355,11 @@ export default function AdminClientDetail() {
                       <span className="w-16 shrink-0 text-right tabular-nums text-muted-foreground">
                         {nf.format(d.calls)} {d.calls === 1 ? "call" : "calls"}
                       </span>
+                      {usage.pricing_configured && (
+                        <span className="w-20 shrink-0 text-right tabular-nums text-muted-foreground">
+                          {d.tokens ? money(d.cost, usage.currency) : ""}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

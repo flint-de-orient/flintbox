@@ -57,7 +57,9 @@ interface Client {
     calls_30d: number; tokens_30d: number;
     input_30d: number; output_30d: number;
     failures_30d: number;
-    models: { model: string; calls: number; tokens: number }[];
+    /** null when no rate is configured for the model used. */
+    cost_30d: number | null; cost_today: number | null;
+    models: { model: string; calls: number; tokens: number; cost: number | null }[];
   };
   adminEmail: string;
   users: number;
@@ -75,6 +77,25 @@ interface Totals {
   clients: number; users: number; messages: number; contacts: number; bookings: number;
   ai_calls_30d: number; ai_tokens_30d: number;
   ai_calls_today: number; ai_tokens_today: number;
+  ai_cost_30d: number | null; ai_cost_today: number | null;
+  currency: string; pricing_configured: boolean;
+}
+
+/**
+ * Money, in the currency the server bills in. null means no rate is configured
+ * for that model — saying so is better than printing a confident zero.
+ */
+function money(amount: number | null | undefined, currency: string): string {
+  if (amount === null || amount === undefined) return "—";
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: amount < 1 ? 4 : 2,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
 }
 
 /** 1.4M rather than 1,412,338 — the magnitude is what anyone reads here. */
@@ -245,13 +266,15 @@ export default function AdminClients() {
               {/* AI spend, 30 days, every client together. */}
               <div className="rounded-xl border border-white/10 bg-white/5 p-3">
                 <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-white/60">
-                  <Sparkles className="h-3.5 w-3.5" /> AI tokens · 30d
+                  <Sparkles className="h-3.5 w-3.5" /> AI · 30d
                 </div>
                 <p className="mt-1 text-lg font-bold tabular-nums text-white notranslate" translate="no">
-                  {compactTokens(totals.ai_tokens_30d)}
+                  {totals.pricing_configured
+                    ? money(totals.ai_cost_30d, totals.currency)
+                    : compactTokens(totals.ai_tokens_30d)}
                 </p>
                 <p className="text-[10px] text-white/50">
-                  {nf.format(totals.ai_calls_30d)} calls · {compactTokens(totals.ai_tokens_today)} today
+                  {compactTokens(totals.ai_tokens_30d)} tokens · {nf.format(totals.ai_calls_30d)} calls
                 </p>
               </div>
             </div>
@@ -325,7 +348,13 @@ export default function AdminClients() {
                   {[
                     { label: "Users", value: nf.format(c.users) },
                     { label: "Messages", value: nf.format(c.messages) },
-                    { label: "AI tokens 30d", value: compactTokens(c.ai?.tokens_30d ?? 0) },
+                    {
+                      label: "AI · 30d",
+                      value: totals?.pricing_configured
+                        ? money(c.ai?.cost_30d ?? null, totals.currency)
+                        : compactTokens(c.ai?.tokens_30d ?? 0),
+                      sub: totals?.pricing_configured ? `${compactTokens(c.ai?.tokens_30d ?? 0)} tokens` : "",
+                    },
                   ].map((s) => (
                     <span key={s.label} className="text-right">
                       <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -334,6 +363,7 @@ export default function AdminClients() {
                       <span className="block text-base font-bold tabular-nums notranslate" translate="no">
                         {s.value}
                       </span>
+                      {s.sub && <span className="block text-[10px] text-muted-foreground">{s.sub}</span>}
                     </span>
                   ))}
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
