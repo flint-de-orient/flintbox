@@ -18,6 +18,7 @@ const CATEGORIES: { value: Exclude<TenantCategory, "platform">; label: string; u
   { value: "doctor",     label: "Doctor / Clinic", ui: "same UI as admin@doctor.com" },
   { value: "realestate", label: "Real Estate",     ui: "same UI as admin@easymakan.com" },
   { value: "college",    label: "College",         ui: "same UI as Nawjan" },
+  { value: "it",         label: "IT / Software",   ui: "the plain lead interface — no site visits or appointments" },
 ];
 
 const categoryLabel = (v: string) => CATEGORIES.find((c) => c.value === v)?.label ?? v;
@@ -51,6 +52,8 @@ interface Client {
   waWebhookUrl: string;
   /** The server's .env supplies this one, and that wins over the record. */
   waWebhookFromEnv: boolean;
+  /** Whether this client's chats are read and scored at all. */
+  leadScoringEnabled: boolean;
   /** What this client's AI work has cost — lead scoring today. */
   ai: {
     calls_today: number; tokens_today: number;

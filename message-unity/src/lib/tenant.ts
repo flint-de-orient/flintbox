@@ -163,7 +163,7 @@ export const DEFAULT_TENANT = "nawjan";
  * TENANTS above — they aren't known at build time — so their whole interface
  * comes from here. The entries above act as per-client overrides on top.
  */
-export type TenantCategory = "doctor" | "realestate" | "college" | "platform";
+export type TenantCategory = "doctor" | "realestate" | "college" | "it" | "platform";
 
 const CATEGORY_PRESETS: Record<TenantCategory, Omit<TenantConfig, "slug" | "name">> = {
   doctor: {
@@ -198,6 +198,18 @@ const CATEGORY_PRESETS: Record<TenantCategory, Omit<TenantConfig, "slug" | "name
       column: "Registered",
     },
   },
+  // Software and services: the plain multi-channel lead interface, with
+  // enquiries rather than admissions or site visits.
+  it: {
+    siteVisit: false,
+    bookingPath: "/schedule",
+    projects: [],
+    conversion: {
+      label: "Enquiries",
+      description: "Project enquiries received",
+      column: "Enquired",
+    },
+  },
   platform: {
     siteVisit: false,
     platform: true,
@@ -211,7 +223,7 @@ const CATEGORY_PRESETS: Record<TenantCategory, Omit<TenantConfig, "slug" | "name
 };
 
 const isCategory = (v: string): v is TenantCategory =>
-  v === "doctor" || v === "realestate" || v === "college" || v === "platform";
+  v === "doctor" || v === "realestate" || v === "college" || v === "it" || v === "platform";
 
 /**
  * The send webhook stored for the logged-in client at login. Read only for the

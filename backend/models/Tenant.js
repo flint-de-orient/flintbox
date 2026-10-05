@@ -12,7 +12,7 @@ const tenantSchema = new mongoose.Schema(
     // known at build time.) "platform" is FlintBox's own admin tenant.
     category: {
       type: String,
-      enum: ["doctor", "realestate", "college", "platform"],
+      enum: ["doctor", "realestate", "college", "it", "platform"],
       default: "college",
       index: true,
     },
@@ -34,6 +34,13 @@ const tenantSchema = new mongoose.Schema(
     // so nothing can ever go out through another client's number. Empty means
     // sending is off for this client.
     wa_webhook_url: { type: String, trim: true, default: "" },
+
+    // Whether this client's WhatsApp chats are read and scored. The scheme in
+    // config/leadScoring.js is written around property enquiries — RERA, site
+    // visits, carpet area — so a client in another line of work is better off
+    // with scoring off than with scores that mean nothing. Off also means no
+    // model calls, and no bill.
+    lead_scoring_enabled: { type: Boolean, default: true },
     fb_page_id:         { type: String, trim: true }, // Facebook Page id
     ig_id:              { type: String, trim: true }, // Instagram account id
   },

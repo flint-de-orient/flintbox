@@ -6,6 +6,7 @@ const { webhookEnvKey } = require("../config/tenantWebhook");
 const AiUsage = require("../models/AiUsage");
 const { today } = require("../services/aiUsage");
 const { costOf, currency, pricingConfigured } = require("../config/aiPricing");
+const { forgetTenantFlag } = require("../services/leadScoringRunner");
 const Schedule    = require("../models/Schedule");
 const WpMessage   = require("../models/WpMessage");
 const FbMessage   = require("../models/FbMessage");
@@ -125,6 +126,7 @@ const getClients = async (req, res) => {
         // True when the server's .env supplies this client's webhook, which
         // takes priority over whatever is on the record.
         waWebhookFromEnv: !!process.env[webhookEnvKey(t.slug)],
+        leadScoringEnabled: t.lead_scoring_enabled !== false,
         adminEmail: "",
         users: 0,
         messages: 0,
@@ -325,7 +327,7 @@ const getClientUsage = async (req, res) => {
 // safe on a normal route is a cross-tenant operation on this one.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const CATEGORIES = ["doctor", "realestate", "college"];
+const CATEGORIES = ["doctor", "realestate", "college", "it"];
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WEBHOOK_RE = /^https:\/\/\S+$/i;   // the client's own n8n flow, over TLS
@@ -350,6 +352,13 @@ const createClient = async (req, res) => {
   let waWebhookUrl;
   try { waWebhookUrl = readWebhook(req.body.waWebhookUrl); }
   catch (e) { return res.status(400).json({ error: e.message }); }
+
+  // The scoring scheme reads property enquiries, so a client in another line
+  // of work starts with it off unless the caller says otherwise.
+  const leadScoringEnabled =
+    req.body.leadScoringEnabled === undefined
+      ? category !== "it"
+      : req.body.leadScoringEnabled === true;
 
   if (!name)                       return res.status(400).json({ error: "Client name is required" });
   if (!SLUG_RE.test(slug))         return res.status(400).json({ error: "Slug must be 3-40 chars: lowercase letters, digits and hyphens" });
@@ -376,6 +385,7 @@ const createClient = async (req, res) => {
       ...(tenantId ? { _id: new mongoose.Types.ObjectId(tenantId) } : {}),
       name, slug, category, description,
       wa_webhook_url: waWebhookUrl,
+      lead_scoring_enabled: leadScoringEnabled,
     });
 
     try {
@@ -418,7 +428,10 @@ const updateClient = async (req, res) => {
     catch (e) { return res.status(400).json({ error: e.message }); }
   }
 
-  if (name === undefined && password === undefined && waWebhookUrl === undefined)
+  const leadScoringEnabled =
+    req.body.leadScoringEnabled === undefined ? undefined : req.body.leadScoringEnabled === true;
+
+  if (name === undefined && password === undefined && waWebhookUrl === undefined && leadScoringEnabled === undefined)
     return res.status(400).json({ error: "Nothing to update" });
   if (name !== undefined && !name) return res.status(400).json({ error: "Client name cannot be empty" });
   if (password !== undefined && password.length < 6)
@@ -433,7 +446,10 @@ const updateClient = async (req, res) => {
     const fields = {};
     if (name !== undefined) fields.name = name;
     if (waWebhookUrl !== undefined) fields.wa_webhook_url = waWebhookUrl;
+    if (leadScoringEnabled !== undefined) fields.lead_scoring_enabled = leadScoringEnabled;
     if (Object.keys(fields).length) await Tenant.updateOne({ _id: tenant._id }, { $set: fields });
+    // The scorer caches this per client; make it read the new answer.
+    if (leadScoringEnabled !== undefined) forgetTenantFlag(tenant._id);
 
     if (password !== undefined) {
       // Unscoped: tenant_id MUST be in the filter, or this would reset whichever

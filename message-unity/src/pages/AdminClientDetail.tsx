@@ -21,6 +21,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   doctor: "Doctor / Clinic",
   realestate: "Real Estate",
   college: "College / Institute",
+  it: "IT / Software",
   platform: "Platform",
 };
 
@@ -59,6 +60,7 @@ interface Client {
   description: string;
   waWebhookUrl: string;
   waWebhookFromEnv: boolean;
+  leadScoringEnabled: boolean;
   adminEmail: string;
   users: number;
   messages: number;
@@ -139,6 +141,7 @@ export default function AdminClientDetail() {
   const [editName, setEditName] = useState("");
   const [editWebhook, setEditWebhook] = useState("");
   const [editPassword, setEditPassword] = useState("");
+  const [editScoring, setEditScoring] = useState(true);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -180,6 +183,7 @@ export default function AdminClientDetail() {
     setEditName(client.name);
     setEditWebhook(client.waWebhookUrl || "");
     setEditPassword("");
+    setEditScoring(client.leadScoringEnabled !== false);
     setFormError("");
     setEditing(true);
   };
@@ -187,9 +191,10 @@ export default function AdminClientDetail() {
   const saveEdit = async () => {
     if (!client) return;
     setFormError("");
-    const body: { name?: string; password?: string; waWebhookUrl?: string } = {};
+    const body: { name?: string; password?: string; waWebhookUrl?: string; leadScoringEnabled?: boolean } = {};
     if (editName.trim() && editName.trim() !== client.name) body.name = editName.trim();
     if (editWebhook.trim() !== (client.waWebhookUrl || "")) body.waWebhookUrl = editWebhook.trim();
+    if (editScoring !== (client.leadScoringEnabled !== false)) body.leadScoringEnabled = editScoring;
     if (editPassword) {
       if (editPassword.length < 6) return setFormError("Password must be at least 6 characters.");
       body.password = editPassword;
@@ -207,6 +212,8 @@ export default function AdminClientDetail() {
       if (!res.ok) throw new Error(d.error || "Failed to update client");
       toast.success(
         body.password ? "Password reset"
+        : body.leadScoringEnabled !== undefined
+        ? `Lead scoring ${body.leadScoringEnabled ? "switched on" : "switched off"}`
         : body.waWebhookUrl !== undefined ? "WhatsApp sending updated"
         : "Client renamed"
       );
@@ -277,10 +284,16 @@ export default function AdminClientDetail() {
             <div>
               <h2 className="flex items-center gap-1.5 text-sm font-semibold">
                 <Sparkles className="h-4 w-4" /> AI usage · lead scoring
+                {client.leadScoringEnabled === false && (
+                  <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                    Switched off
+                  </span>
+                )}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Reading this client's WhatsApp chats to score their leads — the only thing in FlintBox
-                that calls a model.
+                {client.leadScoringEnabled === false
+                  ? "Scoring is off for this client, so nothing is read and nothing is charged."
+                  : "Reading this client's WhatsApp chats to score their leads — the only thing in FlintBox that calls a model."}
               </p>
             </div>
             <select
@@ -461,6 +474,23 @@ export default function AdminClientDetail() {
                   ? "This client's webhook comes from the server's .env, which takes priority over anything typed here."
                   : "Empty turns sending off for this client. They see it after their next login."}
               </p>
+            </div>
+            <div>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                  checked={editScoring}
+                  onChange={(e) => setEditScoring(e.target.checked)}
+                />
+                <span>
+                  Read this client&apos;s chats and score their leads
+                  <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+                    The scheme reads property enquiries. Off for anyone else — no scores, and no
+                    model calls to pay for.
+                  </span>
+                </span>
+              </label>
             </div>
             <div>
               <label className={labelCls}>New password for {client.adminEmail || "the admin"}</label>

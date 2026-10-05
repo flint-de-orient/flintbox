@@ -21,6 +21,7 @@ const { extractSignals } = require("../services/geminiLeadSignals");
 const { recordUsage } = require("../services/aiUsage");
 const LeadScore = require("../models/LeadScore");
 const WpMessage = require("../models/WpMessage");
+const Tenant = require("../models/Tenant");
 
 const num = (name, fallback) => Number(process.env[name]) || fallback;
 
@@ -37,6 +38,29 @@ const SWEEP_BATCH   = num("LEAD_SCORE_SWEEP_BATCH", 25);
 
 const enabled = () =>
   process.env.LEAD_SCORING_ENABLED !== "false" && !!process.env.GEMINI_API_KEY;
+
+// Whether a given client wants scoring at all, cached briefly: this is checked
+// on every message, and the answer changes about once a quarter.
+const TENANT_FLAG_TTL_MS = 5 * 60_000;
+const tenantFlags = new Map();   // tenantId → { enabled, readAt }
+
+async function scoringEnabledFor(tenantId) {
+  const key = String(tenantId);
+  const cached = tenantFlags.get(key);
+  if (cached && Date.now() - cached.readAt < TENANT_FLAG_TTL_MS) return cached.enabled;
+  try {
+    const tenant = await Tenant.findById(key).select("lead_scoring_enabled slug").lean();
+    const on = !tenant ? false : tenant.lead_scoring_enabled !== false;
+    tenantFlags.set(key, { enabled: on, readAt: Date.now() });
+    return on;
+  } catch (err) {
+    console.warn("[lead-score] could not read the client's setting:", err.message);
+    return false;        // when in doubt, spend nothing
+  }
+}
+
+/** Forget the cached answer for one client, after the admin panel changes it. */
+const forgetTenantFlag = (tenantId) => tenantFlags.delete(String(tenantId));
 
 // key → { timer, lastRunAt, running }
 const pending = new Map();
@@ -80,6 +104,10 @@ async function scoreContact(tenantId, number) {
   const key = keyOf(tenantId, number);
   const entry = pending.get(key) ?? { timer: null, lastRunAt: 0, running: false };
   if (entry.running) return null;          // already in flight
+
+  // The one gate both paths pass through — the live hook and the sweep.
+  if (!(await scoringEnabledFor(tenantId))) return null;
+
   entry.running = true;
   pending.set(key, entry);
 
@@ -170,7 +198,12 @@ function mergeSignals(previous, next) {
 async function sweepStaleScores({ limit = SWEEP_BATCH } = {}) {
   if (!enabled()) return { scanned: 0, scored: 0 };
   const db = mongoose.connection.db;
-  const tenants = await db.collection("tenants").find({}).project({ _id: 1, slug: 1 }).toArray();
+  // Clients with scoring switched off are not even looked at.
+  const tenants = await db
+    .collection("tenants")
+    .find({ lead_scoring_enabled: { $ne: false } })
+    .project({ _id: 1, slug: 1 })
+    .toArray();
 
   let scored = 0;
   for (const tenant of tenants) {
@@ -225,4 +258,4 @@ function startLeadScoring() {
   }
 }
 
-module.exports = { scheduleScoring, scoreContact, sweepStaleScores, startLeadScoring, mergeSignals };
+module.exports = { scheduleScoring, scoreContact, sweepStaleScores, startLeadScoring, mergeSignals, forgetTenantFlag };
