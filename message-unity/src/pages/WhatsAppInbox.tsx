@@ -81,12 +81,12 @@ function AttachmentMenu({
   return (
     <div
       ref={ref}
-      className="absolute bottom-14 left-0 z-50 flex flex-col gap-1 rounded-xl bg-white py-2 shadow-xl"
+      className="absolute bottom-14 left-0 z-50 flex flex-col gap-1 rounded-xl bg-white py-2 shadow-xl dark:bg-[#1F2C34]"
       style={{ minWidth: 160, border: "1px solid #e9edef" }}
     >
       <button
         onClick={() => onSelect("image")}
-        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-[#E9EDEF] dark:hover:bg-white/10"
       >
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-100">
           <Image className="h-4 w-4 text-purple-600" />
@@ -95,7 +95,7 @@ function AttachmentMenu({
       </button>
       <button
         onClick={() => onSelect("document")}
-        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-[#E9EDEF] dark:hover:bg-white/10"
       >
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
           <FileText className="h-4 w-4 text-blue-600" />
@@ -116,8 +116,7 @@ function FilePreview({
 }) {
   return (
     <div
-      style={{ backgroundColor: "#f0f2f5", borderTop: "1px solid #e9edef" }}
-      className="flex items-center gap-3 px-4 py-3"
+      className="flex items-center gap-3 border-t border-[#e9edef] bg-[#f0f2f5] px-4 py-3 dark:border-[#222D34] dark:bg-[#111B21]"
     >
       {selected.type === "image" ? (
         <img
@@ -132,13 +131,13 @@ function FilePreview({
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-gray-800">{selected.file.name}</p>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-gray-500 dark:text-[#8696A0]">
           {(selected.file.size / 1024).toFixed(1)} KB · {selected.type}
         </p>
       </div>
       <button
         onClick={onRemove}
-        className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-200 hover:bg-gray-300 transition-colors"
+        className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-200 transition-colors hover:bg-gray-300 dark:bg-white/10 dark:hover:bg-white/20"
       >
         <X className="h-4 w-4 text-gray-600" />
       </button>
@@ -153,12 +152,14 @@ function MessageBubble({ msg }: { msg: WpMessage }) {
     <div className={cn("flex w-full", isUser ? "justify-start" : "justify-end")}>
       <div
         style={{
-          backgroundColor: isUser ? "#ffffff" : "#DCF8C6",
           borderRadius: isUser ? "0px 8px 8px 8px" : "8px 0px 8px 8px",
           maxWidth: "60%",
           boxShadow: "0 1px 2px rgba(0,0,0,0.15)",
         }}
-        className="relative px-3 py-2 text-sm text-black"
+        className={cn(
+          "relative px-3 py-2 text-sm text-black dark:text-[#E9EDEF]",
+          isUser ? "bg-white dark:bg-[#202C33]" : "bg-[#DCF8C6] dark:bg-[#005C4B]",
+        )}
       >
         {msg.image && (
           <img
@@ -176,21 +177,21 @@ function MessageBubble({ msg }: { msg: WpMessage }) {
             href={msg.button_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 flex items-center justify-center gap-1.5 rounded-md border-t border-black/10 pt-2 text-sm font-medium text-[#027eb5] hover:underline"
+            className="mt-2 flex items-center justify-center gap-1.5 rounded-md border-t border-black/10 pt-2 text-sm font-medium text-[#027eb5] hover:underline dark:border-white/10 dark:text-[#53bdeb]"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             {msg.button_text}
           </a>
         )}
         {msg.button_text && !msg.button_url && (
-          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-black/10 pt-2">
+          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-black/10 pt-2 dark:border-white/10">
             {msg.button_text.split("|").map((label, i) => {
               const text = label.trim();
               if (!text) return null;
               return (
                 <span
                   key={i}
-                  className="rounded-full border border-[#027eb5]/30 bg-white/70 px-3 py-1 text-xs font-medium text-[#027eb5]"
+                  className="rounded-full border border-[#027eb5]/30 bg-white/70 px-3 py-1 text-xs font-medium text-[#027eb5] dark:border-[#53bdeb]/30 dark:bg-white/10 dark:text-[#53bdeb]"
                 >
                   {text}
                 </span>
@@ -199,7 +200,7 @@ function MessageBubble({ msg }: { msg: WpMessage }) {
           </div>
         )}
         <div className="mt-1 flex items-center justify-end gap-1">
-          <span style={{ fontSize: "11px", color: "#667781" }}>{formatTime(msg.timestamp)}</span>
+          <span className="text-[11px] text-[#667781] dark:text-[#8696A0]">{formatTime(msg.timestamp)}</span>
           {!isUser && (
             <span className="flex" style={{ color: "#53bdeb" }}>
               <Check className="h-3 w-3 -mr-1.5" />
@@ -251,7 +252,7 @@ function ChatInput({
   const canSend = draft.trim() || selectedFile;
 
   return (
-    <div style={{ backgroundColor: "#f0f2f5" }} className="shrink-0">
+    <div className="shrink-0 bg-[#f0f2f5] dark:bg-[#111B21]">
       {/* File preview strip */}
       {selectedFile && (
         <FilePreview selected={selectedFile} onRemove={() => setSelectedFile(null)} />
@@ -272,8 +273,7 @@ function ChatInput({
           )}
           <button
             onClick={() => setShowMenu((v) => !v)}
-            className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-gray-200"
-            style={{ color: "#54656f" }}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[#54656f] transition-colors hover:bg-gray-200 dark:text-[#8696A0] dark:hover:bg-white/10"
           >
             <Paperclip className="h-5 w-5" />
           </button>
@@ -281,8 +281,8 @@ function ChatInput({
 
         {/* Text input */}
         <div
-          style={{ backgroundColor: "#ffffff", borderRadius: "24px" }}
-          className="flex flex-1 items-end px-4 py-2 shadow-sm"
+          style={{ borderRadius: "24px" }}
+          className="flex flex-1 items-end bg-white px-4 py-2 shadow-sm dark:bg-[#1F2C34]"
         >
           <textarea
             value={draft}
@@ -292,7 +292,7 @@ function ChatInput({
             }}
             placeholder={selectedFile ? "Add a caption…" : "Type a message"}
             rows={1}
-            className="flex-1 resize-none bg-transparent text-sm text-black outline-none placeholder:text-gray-400 max-h-32"
+            className="max-h-32 flex-1 resize-none bg-transparent text-sm text-black outline-none placeholder:text-gray-400 dark:text-[#E9EDEF] dark:placeholder:text-[#8696A0]"
             style={{ lineHeight: "1.5" }}
           />
         </div>
@@ -554,7 +554,7 @@ export default function WhatsAppInbox() {
       {/* ── RIGHT: Chat panel ── */}
       <section className={cn("flex min-w-0 flex-1 flex-col", activeNumber ? "flex" : "hidden md:flex")}>
         {!active ? (
-          <div style={{ backgroundColor: "#f0f2f5" }} className="flex flex-1 flex-col items-center justify-center gap-3 text-gray-400">
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[#f0f2f5] text-gray-400 dark:bg-[#0B141A] dark:text-[#8696A0]">
             <svg className="h-20 w-20 opacity-20" viewBox="0 0 24 24" fill="#25D366">
               <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
             </svg>
@@ -603,22 +603,23 @@ export default function WhatsAppInbox() {
               </span>
             </div>
 
-            <div
-              style={{ backgroundColor: "#ECE5DD", backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23c8b89a' fill-opacity='0.15'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E\")" }}
-              className="flex-1 overflow-y-auto px-4 py-4"
-            >
+            {/* wa-wallpaper carries both themes — beige, or WhatsApp's dark
+                chat background. See index.css. */}
+            <div className="wa-wallpaper flex-1 overflow-y-auto px-4 py-4">
               {loading ? (
-                <p className="text-center text-sm text-gray-500">Loading messages…</p>
+                <p className="text-center text-sm text-gray-500 dark:text-[#8696A0]">Loading messages…</p>
               ) : (
                 <div className="flex flex-col gap-1">
-                  {messages.length === 0 && <p className="text-center text-sm text-gray-500">No messages yet.</p>}
+                  {messages.length === 0 && (
+                    <p className="text-center text-sm text-gray-500 dark:text-[#8696A0]">No messages yet.</p>
+                  )}
                   {messages.map((m, i) => {
                     const showDivider = i === 0 || !isSameDay(messages[i - 1].timestamp, m.timestamp);
                     return (
                       <Fragment key={i}>
                         {showDivider && (
                           <div className="my-2 flex justify-center">
-                            <span className="rounded-md bg-white/90 px-3 py-1 text-xs font-medium text-gray-500 shadow-sm">
+                            <span className="rounded-md bg-white/90 px-3 py-1 text-xs font-medium text-gray-500 shadow-sm dark:bg-[#182229] dark:text-[#8696A0]">
                               {formatDateDivider(m.timestamp)}
                             </span>
                           </div>
